@@ -221,7 +221,8 @@ output_table()
 	_net include
 	_olsr include
 	count=0
-	export COUNT		# shellcheck SC2034
+	# shellcheck disable=SC2034
+	export COUNT
 	while read -r line; do {
 		# LOCAL=10.63.2.3;REMOTE=10.63.48.65;LQ=0.796;NLQ=0.000;COST=1.875;COUNT=$(( COUNT + 1 ))
 		eval $line
@@ -484,7 +485,7 @@ output_table()
 		case " $mult_list " in
 			*" $REMOTE "*)
 				# e.g. '10.10.12.1 0.7 10.10.99.1 0.3' -> 0.7
-				mult_ip="${mult_list#*$REMOTE }"
+				mult_ip="${mult_list#*"$REMOTE" }"
 				mult_ip="${mult_ip%% *}"
 			;;
 			*)
