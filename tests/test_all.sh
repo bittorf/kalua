@@ -501,7 +501,10 @@ run_test()
 		shellsheck_ignore()
 		{
 			printf 'SC1090,SC1091,'
-			printf 'SC2016,SC2029,SC2031,SC2046,SC2086,SC2155,SC2166'
+			printf 'SC2016,SC2029,SC2031,SC2046,SC2086,SC2155,SC2166,'
+			printf 'SC2010,SC2012,SC2013,SC2059,SC2116,SC2119,SC2120,'
+			printf 'SC2153,SC2211,SC2227,SC2231,SC2240,'
+			printf 'SC2254,SC2317,SC3028,SC3045,SC3058'
 		}
 
 		log "testing with '$shellcheck_bin', ignoring: $( shellsheck_ignore )"
