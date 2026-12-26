@@ -230,7 +230,7 @@ _firmware_configure_keep_files()
 # http://prpl.works/2016/01/08/why-does not-openwrt-autoupdate/
 _firmware_update_pmu()		# poor mens update - simply overwrites all (shell-)files with tarball from repo
 {
-	local MODE="$1"		# can be a tar-file *OR* e.g. stable|beta|testing
+	local mode="$1"		# can be a tar-file *OR* e.g. stable|beta|testing
 	local option="$2"	# e.g. force
 
 	local funcname='firmware_update_pmu'
@@ -243,10 +243,10 @@ _firmware_update_pmu()		# poor mens update - simply overwrites all (shell-)files
 	bool_true 'system.@system[0].noswinstall' && return 1
 	[ -e '/etc/init.d/apply_profile' ] && return 1
 
-	[ -e "$MODE" ] || {
-		case "$MODE" in
+	[ -e "$mode" ] || {
+		case "$mode" in
 			''|'stable'|'beta'|'testing')
-				MODE="$( _firmware updatemode "$MODE" override )"
+				mode="$( _firmware updatemode "$mode" override )"
 			;;
 			*)
 				# e.g. wrong/mistyped filename
@@ -255,34 +255,34 @@ _firmware_update_pmu()		# poor mens update - simply overwrites all (shell-)files
 		esac
 	}
 
-	[ $( _system flash_free ) -lt $storage_border -a "$option" != 'force' ] && MODE='low_flash'
+	[ $( _system flash_free ) -lt $storage_border -a "$option" != 'force' ] && mode='low_flash'
 
-	case "$MODE" in
+	case "$mode" in
 		'stable'|'beta'|'testing')
 		;;
 		*)
-			if [ -e "$MODE" ]; then
+			if [ -e "$mode" ]; then
 				:
 			else
-				_log it $funcname daemon debug "abort, updatemode: $MODE"
+				_log it $funcname daemon debug "abort, updatemode: $mode"
 				return
 			fi
 		;;
 	esac
 
-	local hash_last_applied URL hash_tarball estimated_filesize
-	local FILE_HASH_APPLIED='/etc/tarball_last_applied_hash'
-	local WORKINGDIR='/tmp/pmu'
-	local FILE='tarball.tgz'
-	local TGZ="/tmp/$FILE"
-	local TEMPFILE CRON_RESTART apply_uci_override restart_wireless_events
-	local COUNT=0
-	local COUNT_ERROR=0
+	local hash_last_applied url hash_tarball estimated_filesize
+	local file_hash_applied='/etc/tarball_last_applied_hash'
+	local workingdir='/tmp/pmu'
+	local tarball_name='tarball.tgz'
+	local tgz="/tmp/$tarball_name"
+	local pmu_tempfile cron_restart apply_uci_override restart_wireless_events
+	local count=0
+	local count_error=0
 	local banner='/etc/banner'
 
-	if [ -e "$MODE" ]; then
-		TGZ="$MODE"
-		read -r hash_tarball <"$FILE_HASH_APPLIED"
+	if [ -e "$mode" ]; then
+		tgz="$mode"
+		read -r hash_tarball <"$file_hash_applied"
 
 		cleanup()
 		{
@@ -293,64 +293,64 @@ _firmware_update_pmu()		# poor mens update - simply overwrites all (shell-)files
 		{
 			local option="$1"
 
-			_log it $funcname daemon debug "cleaning up - applied $COUNT files ($COUNT_ERROR errors)"
+			_log it $funcname daemon debug "cleaning up - applied $count files ($count_error errors)"
 			cd /tmp || return
-			rm -fR "$WORKINGDIR"
-			rm -f  "$TGZ"
+			rm -fR "$workingdir"
+			rm -f  "$tgz"
 
 			[ "$option" = 'reschedule' ] && {
-				echo >>$SCHEDULER_NEXTRUN "_firmware update_pmu '$MODE'"
+				echo >>$SCHEDULER_NEXTRUN "_firmware update_pmu '$mode'"
 			}
 		}
 
-		URL="$( _links firmware_url_get 'tarball' $MODE )"		# enforce beta|stable|testing if needed
-		hash_tarball="$( _links firmware_url_get 'tarball_hash' $MODE )"
+		url="$( _links firmware_url_get 'tarball' $mode )"		# enforce beta|stable|testing if needed
+		hash_tarball="$( _links firmware_url_get 'tarball_hash' $mode )"
 
 		# ignore the 1st tarball, we believe we are more up-to-date!
 		if [ -z "$hash_tarball" ]; then
 			return 1	# no internet?!
 		elif [ -f /www/lazypmu ]; then
-			echo "$hash_tarball" >"$FILE_HASH_APPLIED"	# simulate, we have applied the same hash like the update tarball
+			echo "$hash_tarball" >"$file_hash_applied"	# simulate, we have applied the same hash like the update tarball
 			rm /www/lazypmu
 		fi
 
-		read -r hash_last_applied <"$FILE_HASH_APPLIED"
+		read -r hash_last_applied <"$file_hash_applied"
 
 		[ "${hash_tarball:-$hash_last_applied}" = "${hash_last_applied:-empty}" ] && {
-			_log it $funcname daemon info "[OK] applied nothing - all seems up to date (tarball-hash known: $FILE_HASH_APPLIED)"
+			_log it $funcname daemon info "[OK] applied nothing - all seems up to date (tarball-hash known: $file_hash_applied)"
 			return 0
 		}
 
-		_log it $funcname daemon alert "fetching tarball in '$MODE'-mode: '$URL'"
-		_firmware download "$TGZ" "$URL" "$hash_tarball" '?' 100 || {
-			_log it $funcname daemon info "failed to download '$URL' - abort"
+		_log it $funcname daemon alert "fetching tarball in '$mode'-mode: '$url'"
+		_firmware download "$tgz" "$url" "$hash_tarball" '?' 100 || {
+			_log it $funcname daemon info "failed to download '$url' - abort"
 
 			cleanup reschedule
 			return 1
 		}
 	fi
 
-	_log it $funcname daemon alert "[OK] downloaded tarball in '$MODE'-mode: '${URL:=local_file}', installing now"
-	tar tzf "$TGZ" >/dev/null || {
-		_log it $funcname daemon info "fail during extract-test '$TGZ' - abort"
+	_log it $funcname daemon alert "[OK] downloaded tarball in '$mode'-mode: '${url:=local_file}', installing now"
+	tar tzf "$tgz" >/dev/null || {
+		_log it $funcname daemon info "fail during extract-test '$tgz' - abort"
 		cleanup reschedule
 		return 1
 	}
 
-	mkdir -p "$WORKINGDIR"
-	mv "$TGZ" "$WORKINGDIR/$FILE"	# TGZ can be any filename
-	cd "$WORKINGDIR" || return
+	mkdir -p "$workingdir"
+	mv "$tgz" "$workingdir/$tarball_name"	# TGZ can be any filename
+	cd "$workingdir" || return
 
-	tar xzf "$FILE" || {
-		 _log it $funcname daemon alert "failed to extract '$TGZ' to '$WORKINGDIR' - abort"
+	tar xzf "$tarball_name" || {
+		 _log it $funcname daemon alert "failed to extract '$tgz' to '$workingdir' - abort"
 		cleanup reschedule
 		return 1
 	}
-	rm "$FILE"
+	rm "$tarball_name"
 
 	# from VDS
-	for TEMPFILE in '/www/cgi-bin/user-'*; do {
-		[ -e "$TEMPFILE" ] && rm "$TEMPFILE"
+	for pmu_tempfile in '/www/cgi-bin/user-'*; do {
+		[ -e "$pmu_tempfile" ] && rm "$pmu_tempfile"
 	} done
 
 	_log it $funcname daemon debug "tarball extracted - applying only files which differ"
@@ -399,12 +399,12 @@ _firmware_update_pmu()		# poor mens update - simply overwrites all (shell-)files
 	# we are in 'WORKINGDIR', e.g. /tmp/pmu
 	find . -type f >'/tmp/filelist'
 
-	while read -r TEMPFILE; do {
-		if sourcefiles_are_the_same "$TEMPFILE" "/$TEMPFILE"; then
-			rm "$TEMPFILE"
+	while read -r pmu_tempfile; do {
+		if sourcefiles_are_the_same "$pmu_tempfile" "/$pmu_tempfile"; then
+			rm "$pmu_tempfile"
 		else
-			estimated_filesize=$( _file size "$TEMPFILE" kb )
-			_log it $funcname daemon info "moving file '$WORKINGDIR/$TEMPFILE' to '/$TEMPFILE' (~$estimated_filesize kb)"
+			estimated_filesize=$( _file size "$pmu_tempfile" kb )
+			_log it $funcname daemon info "moving file '$workingdir/$pmu_tempfile' to '/$pmu_tempfile' (~$estimated_filesize kb)"
 
 			estimated_filesize=$(( estimated_filesize + 120 ))	# reserved jffs2-space
 			_software make_free_space "$estimated_filesize" || {
@@ -412,32 +412,32 @@ _firmware_update_pmu()		# poor mens update - simply overwrites all (shell-)files
 				break
 			}
 
-			case "$( basename "$TEMPFILE" )" in
+			case "$( basename "$pmu_tempfile" )" in
 				'cron.wireless_events')
 					restart_wireless_events='true'
 				;;
 				'cron'|'S51crond'*)
 					_log it $funcname daemon info "detected changed cron settings"
-					CRON_RESTART=1
+					cron_restart=1
 				;;
 				'override_uci_vars')
 					apply_uci_override=1
 				;;
 			esac
 
-			mv "$TEMPFILE" "/$TEMPFILE" || {
-				_log it $funcname daemon info "oops for '$TEMPFILE' - trying to add dir"
-				mkdir -p "$( dirname "/$TEMPFILE" )" && {
-					mv "$TEMPFILE" "/$TEMPFILE" || {
-						_log it $funcname daemon alert "error during moving file '$WORKINGDIR/$TEMPFILE' to '/$TEMPFILE'"
-						COUNT_ERROR=$(( COUNT_ERROR + 1 ))
-						COUNT=$(( COUNT - 1 ))
+			mv "$pmu_tempfile" "/$pmu_tempfile" || {
+				_log it $funcname daemon info "oops for '$pmu_tempfile' - trying to add dir"
+				mkdir -p "$( dirname "/$pmu_tempfile" )" && {
+					mv "$pmu_tempfile" "/$pmu_tempfile" || {
+						_log it $funcname daemon alert "error during moving file '$workingdir/$pmu_tempfile' to '/$pmu_tempfile'"
+						count_error=$(( count_error + 1 ))
+						count=$(( count - 1 ))
 					}
 				}
 			}
 			sync
 
-			COUNT=$(( COUNT + 1 ))
+			count=$(( count + 1 ))
 		fi
 	} done <'/tmp/filelist'
 	rm '/tmp/filelist'
@@ -445,8 +445,8 @@ _firmware_update_pmu()		# poor mens update - simply overwrites all (shell-)files
 	cleanup
 	cd $original_dir || return
 
-	if [ $COUNT -gt 0 ]; then
-		printf '%s' "$hash_tarball" >"$FILE_HASH_APPLIED"
+	if [ $count -gt 0 ]; then
+		printf '%s' "$hash_tarball" >"$file_hash_applied"
 
 		_ rebuild "$funcname"
 		_() { false;}
@@ -456,7 +456,7 @@ _firmware_update_pmu()		# poor mens update - simply overwrites all (shell-)files
 			/etc/init.d/override_uci_vars boot
 		}
 
-		[ -n "$CRON_RESTART" ] && {
+		[ -n "$cron_restart" ] && {
 			_log it $funcname daemon info 'please restart cron manually'
 		}
 
@@ -478,7 +478,7 @@ _firmware_update_pmu()		# poor mens update - simply overwrites all (shell-)files
 			echo
 		} >>"$banner"
 
-		_log it $funcname daemon alert "[OK] applied tarball in '$MODE'-mode from '$URL' ($COUNT files), wrote new '$banner'"
+		_log it $funcname daemon alert "[OK] applied tarball in '$mode'-mode from '$url' ($count files), wrote new '$banner'"
 
 		_netparam check			# e.g. changed TMPDIR
 		_system reboots set '0'		# FIXME!
@@ -782,6 +782,7 @@ _firmware_remove_kmodules()		# fixme! loop as long as we can kick at least one m
 
 _firmware_kill_tasks()
 {
+	local task
 	local funcname='firmware_kill_tasks'
 	local list_tasks="$1"		# special keywords: pause | wifi_down
 
@@ -847,12 +848,12 @@ _firmware_check_image()
 	# the download in 2 parts:
 	#
 	# part1 / head = /tmp/fw
-	# part2 / tail = /www/fw_lastpart (as much as possibe to disk)
+	# part2 / tail = /www/fw_lastpart (as much as possible to disk)
 	#
 	# after early sysupgrade in stage2 (killing all tasks, unloading kernelmoduls)
 	# we concat/append the diskfile to /tmp/fw
 	#
-	# so we can not check the splitted file:
+	# so we can not check the split file:
 	[ -f "$file2" ] && return 0
 
 	[ -e "/etc/functions.sh" ] && . /etc/functions.sh
@@ -970,6 +971,7 @@ _firmware_remove_cron_stuff()
 
 _firmware_burn()
 {
+	local check_file check_hash check_sha256 check_size
 	local file="${1:-/tmp/fw}"
 	local funcname='firmware_burn'
 	local entry fw_hash fw_size fw_sha256 pause=
@@ -1146,7 +1148,7 @@ _firmware_burn()
 		} done
 	}
 
-	local getmem msg1 msg2 msg3 sleep_now wait4noload delifs cmds removeable_interfaces IFNAME
+	local getmem msg1 msg2 msg3 sleep_now wait4noload delifs cmds removeable_interfaces ifname
 
 	# reverse order, all in one line: 		# SC2119/SC2120
 	removeable_interfaces="$( interfaces "$@" | sed '1!G;h;$!d' | while read -r LINE; do printf '%s' "$LINE "; done )"
@@ -1154,9 +1156,9 @@ _firmware_burn()
 
 	# FIXME! remove all ipv6 routes (e.g. gateway)
 	/etc/init.d/network stop
-	for IFNAME in $( interfaces "$@" ) 'lo'; do {	# SC2119/SC2120
-		ip address flush dev "$IFNAME"
-		ip link delete "$IFNAME"
+	for ifname in $( interfaces "$@" ) 'lo'; do {	# SC2119/SC2120
+		ip address flush dev "$ifname"
+		ip link delete "$ifname"
 	} done
 
 	echo 0 >/proc/sys/net/ipv6/conf/all/forwarding
@@ -1424,7 +1426,7 @@ _firmware_check_forced_upgrade()
 {
 	_firmware configure_keep_files
 
-	local FILE='/tmp/fw'
+	local file='/tmp/fw'
 	local url="$1"
 	local md5sum="$2"
 	local size="$3"
@@ -1445,8 +1447,8 @@ _firmware_check_forced_upgrade()
 			# ssh thisrouter
 			# _firmware download /tmp/fw http://nexthop/fw $md5sum size maxtry
 
-			_firmware download "$FILE" "$url" "$md5sum" "$size"
-			_firmware check_image "$FILE" || rm "$FILE"	# abort totally?
+			_firmware download "$file" "$url" "$md5sum" "$size"
+			_firmware check_image "$file" || rm "$file"	# abort totally?
 
 # workaround the 15 second-timeout of procd/rcS
 #			[ $( _file size "$FILE" kb ) -lt $( _system flash_free ) ] && {
@@ -1489,17 +1491,17 @@ _firmware_check_forced_upgrade()
 		fi
 	}
 
-	[ -e "$FILE" ] || {
+	[ -e "$file" ] || {
 		[ -n "$LOWMEM" ] && _firmware download_prepare_for_lowmem_devices
 
-		_firmware download "$FILE" "$url" "$md5sum" "$size" || {
-			rm "$FILE"
+		_firmware download "$file" "$url" "$md5sum" "$size" || {
+			rm "$file"
 		}
 	}
 
-	if [ -e "$FILE" ]; then
+	if [ -e "$file" ]; then
 		if _wifi watch_phy_problems sysupgrade; then
-			_firmware burn "$FILE" && return 0
+			_firmware burn "$file" && return 0
 		else
 			_system crashreboot 'wifiphy_probs'
 		fi

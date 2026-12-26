@@ -31,26 +31,26 @@ VDS_PATH="/tmp"
 
 func_ulog_prepare()
 {
-	local FUNC="ulog_prepare"
-	local PID_ULOG="$( pidof ulogd )"
+	local func="ulog_prepare"
+	local pid_ulog="$( pidof ulogd )"
 	local errorfile="/tmp/ulogd_startup_failed"
 	local logprio
 
-	case "$PID_ULOG" in
+	case "$pid_ulog" in
 		*" "*)
-			_log it $FUNC daemon info "ulogd started 2 times"
+			_log it $func daemon info "ulogd started 2 times"
 			/etc/init.d/ulogd stop
 			killall ulogd
-			PID_ULOG=
+			pid_ulog=
 		;;
 	esac
 
-	[ -z "$PID_ULOG" -a -e /usr/sbin/ulogd ] && {
-		_log it $FUNC daemon debug "ulogd inactive - starting up"
+	[ -z "$pid_ulog" -a -e /usr/sbin/ulogd ] && {
+		_log it $func daemon debug "ulogd inactive - starting up"
 
 		/etc/init.d/ulogd start
 
-		PID_ULOG="$( pidof ulogd )" || {
+		pid_ulog="$( pidof ulogd )" || {
 			if [ -e "$errorfile" ]; then
 				logprio="info"
 			else
@@ -58,80 +58,81 @@ func_ulog_prepare()
 			fi
 
 			touch "$errorfile"
-			_log it $FUNC daemon $logprio "ulogd-startup failed"
+			_log it $func daemon $logprio "ulogd-startup failed"
 			return 1						# needs correct /etc/ulogd.conf
 		}
 
-		_log it $FUNC daemon debug "ulogd-startup successful"
+		_log it $func daemon debug "ulogd-startup successful"
 	}
 
 	if ulogd --version | grep -q " 1.23"$ ; then
 		/etc/init.d/ulogd restart	# memoryleak in this version or plugin?
 	else
-		kill -s HUP $PID_ULOG		# logfile touching not needed
+		kill -s HUP $pid_ulog		# logfile touching not needed
 	fi
 
 	[ -e "$ULOG_LOGFILE_ORIG" ]			|| return 1
 	[ $( _file size "$ULOG_LOGFILE_ORIG" ) -eq 0 ]	&& return 1
 
-	_log it $FUNC daemon debug "creating logfile working copy"
+	_log it $func daemon debug "creating logfile working copy"
 	mv "$ULOG_LOGFILE_ORIG" "$ULOG_LOGFILE"
-	_log it $FUNC daemon debug "created"
+	_log it $func daemon debug "created"
 
 	return 0
 }
 
 func_ulog_squeeze_log ()
 {
-	local FUNC="ulog_squeeze_log"
-	local DATE="$( _system date humanreadable short )"
-	local BYTES="$( _file size  $ULOG_LOGFILE )"
-	local LINES="$( _file lines $ULOG_LOGFILE )"
-	local REBOOTS="$( _system reboots )"
+	local lines_per_second userip
+	local func="ulog_squeeze_log"
+	local date="$( _system date humanreadable short )"
+	local bytes="$( _file size  $ULOG_LOGFILE )"
+	local lines="$( _file lines $ULOG_LOGFILE )"
+	local reboots="$( _system reboots )"
 
-	local LINE PORT IP OUTPUT TIMECOUNT
+	local line port ip output timecount
 	local TIME MAC DIR SRC DST ID PROTO SPT DPT SEQ ACK
-	local COUNTER=0
+	local counter=0
 					# fixme! fetch conn_length from conntrack when connection was closed
 	local lines_per_sec
-	read -r lines_per_sec <"/tmp/$FUNC.speed"
+	read -r lines_per_sec <"/tmp/$func.speed"
 	divisor_valid "$lines_per_sec" || lines_per_sec=1
-	_log it $FUNC daemon debug "parsing now $BYTES bytes / $LINES lines in $(( LINES / lines_per_sec )) sec"	# divisor_valid
+	_log it $func daemon debug "parsing now $bytes bytes / $lines lines in $(( lines / lines_per_sec )) sec"	# divisor_valid
 
-	_stopwatch start $FUNC
+	_stopwatch start $func
 	echo "data_retention" >"/tmp/CRON_OVERLOAD"
 
-	while read -r LINE; do {		# func_ulog_make_evalable "$LINE" >>/tmp/vds_debug
-		eval $( func_ulog_make_evalable "$LINE" )
+	while read -r line; do {		# func_ulog_make_evalable "$LINE" >>/tmp/vds_debug
+		eval $( func_ulog_make_evalable "$line" )
 
 		if _net ip4_is_private "$DST"; then
-			IP="$SRC"
-			PORT="$SPT"
-			USERIP="$DST"
+			ip="$SRC"
+			port="$SPT"
+			userip="$DST"
 		else
-			PORT="$DPT"
-			IP="$DST"
-			USERIP="$SRC"
+			port="$DPT"
+			ip="$DST"
+			userip="$SRC"
 		fi
 
 		USERNAME=						# written during weblogin_login_check()
 		nf_user 'get_hash' "$MAC" 'USERNAME'			# FIXME! e.g. $DIR_DATABASE/devices/mac2loginhash_$MAC
 
-		OUTPUT="$DIR $TIME $IP $PORT $PROTO $ID $SEQ $ACK"
-		COUNTER=$(( COUNTER + ${#OUTPUT} ))			# debug: count bytes for logfile
+		output="$DIR $TIME $ip $port $PROTO $ID $SEQ $ACK"
+		counter=$(( counter + ${#output} ))			# debug: count bytes for logfile
 
-		echo >>"${VDS_PATH}/user-${USERNAME:-unknown}-${MAC}-${USERIP:-noip}-${DATE}-node${NODENUMBER}-reboots${REBOOTS}.ulog" "$OUTPUT"
+		echo >>"${VDS_PATH}/user-${USERNAME:-unknown}-${MAC}-${userip:-noip}-${date}-node${NODENUMBER}-reboots${reboots}.ulog" "$output"
 	} done <"$ULOG_LOGFILE"
 
-	TIMECOUNT="$( _stopwatch stop "$FUNC" nolog )"
-	divisor_valid "$TIMECOUNT" || TIMECOUNT=1
-	LINES_PER_SECOND="$(( ${LINES}00 / TIMECOUNT )).$(( ${LINES}00 % TIMECOUNT ))"	# divisor_valid
-	echo "$(( ${LINES}00 / TIMECOUNT ))" >"/tmp/$FUNC.speed"			# divisor_valid
+	timecount="$( _stopwatch stop "$func" nolog )"
+	divisor_valid "$timecount" || timecount=1
+	lines_per_second="$(( ${lines}00 / timecount )).$(( ${lines}00 % timecount ))"	# divisor_valid
+	echo "$(( ${lines}00 / timecount ))" >"/tmp/$func.speed"			# divisor_valid
 
 	rm "/tmp/CRON_OVERLOAD" "$ULOG_LOGFILE"
 
-	divisor_valid "$BYTES" || BYTES=1
-	_log it $FUNC daemon info "squeezed to $(( COUNTER * 100 / BYTES ))% ($COUNTER bytes/$LINES lines @ $LINES_PER_SECOND lines/sec, load: $( _system load 1min full ))"	# divisor_valid
+	divisor_valid "$bytes" || bytes=1
+	_log it $func daemon info "squeezed to $(( counter * 100 / bytes ))% ($counter bytes/$lines lines @ $lines_per_second lines/sec, load: $( _system load 1min full ))"	# divisor_valid
 }
 
 func_ulog_make_evalable ()
@@ -170,132 +171,133 @@ func_ulog_make_evalable ()
 
 func_ulog_logsaving ()
 {
-	local FUNC="ulog_logsaving"
-	local PATTERN="${VDS_PATH}/user-*.ulog"
-	local TODAY="$( _system date humanreadable short )"
-	local COPYCOMMAND SERVER
-	local DESTINATION
-	local FILELIST="$( find $PATTERN -type f 2>/dev/null )"
-	local FILE FILESIZE GATEWAY
-	local LOGPRIO="alert"
-	local SSH_IDENTITY="$( _ssh key_public_fingerprint_get keyfilename )"
+	local filesize_old
+	local func="ulog_logsaving"
+	local pattern="${VDS_PATH}/user-*.ulog"
+	local today="$( _system date humanreadable short )"
+	local copycommand server
+	local destination
+	local filelist="$( find $pattern -type f 2>/dev/null )"
+	local file filesize gateway
+	local logprio="alert"
+	local ssh_identity="$( _ssh key_public_fingerprint_get keyfilename )"
 
-	[ -z "$FILELIST" ] && {
-		_log it $FUNC daemon debug "no logs - abort"
+	[ -z "$filelist" ] && {
+		_log it $func daemon debug "no logs - abort"
 		rm "/tmp/ERROR_VDS"
 		return
 	}
 
-	[ -e /tmp/ERROR_VDS ] && LOGPRIO="info"
+	[ -e /tmp/ERROR_VDS ] && logprio="info"
 
-	read -r GATEWAY </tmp/GATEWAY_CHECK_RECENT_GATEWAY_IP_ONLY
+	read -r gateway </tmp/GATEWAY_CHECK_RECENT_GATEWAY_IP_ONLY
 
 	if   [ -n "$( uci get system.@vds[0].server )" ]; then
 
-		_log it $FUNC daemon debug "direct copy to server '$( uci get system.@vds[0].server )'"
+		_log it $func daemon debug "direct copy to server '$( uci get system.@vds[0].server )'"
 
-		COPYCOMMAND="scp -p -i $SSH_IDENTITY"			# '-p' preserve time,accesstime and modes
-		DESTINATION="$( uci get system.@vds[0].server )"
+		copycommand="scp -p -i $ssh_identity"			# '-p' preserve time,accesstime and modes
+		destination="$( uci get system.@vds[0].server )"
 
-	elif [ "$GATEWAY" = "$WIFIADR" ]; then				# fixme! make this check at 1st, and abort if low flash, safes cpu-power
-		_log it $FUNC daemon debug "gateway = myself"
+	elif [ "$gateway" = "$WIFIADR" ]; then				# fixme! make this check at 1st, and abort if low flash, safes cpu-power
+		_log it $func daemon debug "gateway = myself"
 
-		COPYCOMMAND='cp -p'
-		DESTINATION="$( _storage path )"		# e.g. /www/cgi-bin
+		copycommand='cp -p'
+		destination="$( _storage path )"		# e.g. /www/cgi-bin
 
-		[ "$DESTINATION" = '/www/cgi-bin' -a $( _system flash_free ) -lt 200 ] && {
-			_log it $FUNC daemon $LOGPRIO "low_flash: $( _system flash_free )kb - aborting"
+		[ "$destination" = '/www/cgi-bin' -a $( _system flash_free ) -lt 200 ] && {
+			_log it $func daemon $logprio "low_flash: $( _system flash_free )kb - aborting"
 
 			mv /www/cgi-bin/user-* /tmp && {
-				_log it $FUNC daemon alert "moved vds-data from flash to ram"		# maybe scp'ing works next time
+				_log it $func daemon alert "moved vds-data from flash to ram"		# maybe scp'ing works next time
 			}
 
 			touch "/tmp/ERROR_VDS"
 			exit 1
 		}			# fixme! remove VDS-data from RAM? or copy to /dev/null?
 	else
-		_log it $FUNC daemon debug "gateway = '$GATEWAY'"
-		COPYCOMMAND="scp -p -i $SSH_IDENTITY"			# '-p' preserve time,accesstime and modes, fixme! -B (batchmode) -C (compression) -q (quiet)
-		DESTINATION="${GATEWAY}:${VDS_PATH}"			# fixme! empty GATEWAY?
+		_log it $func daemon debug "gateway = '$gateway'"
+		copycommand="scp -p -i $ssh_identity"			# '-p' preserve time,accesstime and modes, fixme! -B (batchmode) -C (compression) -q (quiet)
+		destination="${gateway}:${VDS_PATH}"			# fixme! empty GATEWAY?
 	fi
 
-	case "$COPYCOMMAND" in
+	case "$copycommand" in
 		'scp'*)
-			SERVER="$( echo $DESTINATION | cut -d':' -f1 | cut -d'@' -f2 )"
+			server="$( echo $destination | cut -d':' -f1 | cut -d'@' -f2 )"
 
-			grep -Fq $SERVER /etc/dropbear/known_hosts || {
-				_log it $FUNC daemon alert "[ERR] not found '$SERVER' in /etc/dropbear/known_hosts, saving on lokal storage"
-				COPYCOMMAND="cp -p"
-				DESTINATION="$( _storage path )"	# e.g. /www/cgi-bin
+			grep -Fq $server /etc/dropbear/known_hosts || {
+				_log it $func daemon alert "[ERR] not found '$server' in /etc/dropbear/known_hosts, saving on lokal storage"
+				copycommand="cp -p"
+				destination="$( _storage path )"	# e.g. /www/cgi-bin
 			}
 		;;
 	esac
 
-	for FILE in $FILELIST; do {
-		FILESIZE="$( _file size "$FILE" )"
+	for file in $filelist; do {
+		filesize="$( _file size "$file" )"
 
-		[ "$FILESIZE" -gt 80000 ] && {			# shrinks to 25% -> 20kb-snippets
-			_filetype compressed "$FILE" || {
+		[ "$filesize" -gt 80000 ] && {			# shrinks to 25% -> 20kb-snippets
+			_filetype compressed "$file" || {
 
-				_log it $FUNC daemon debug "compressing '$FILE' ($FILESIZE bytes)"
+				_log it $func daemon debug "compressing '$file' ($filesize bytes)"
 
 				APPEND=".up$( _system uptime sec ).gz.ulog"
 
 				# automatically renames compressed "file" to "file.gz",
 				# defaults to compression level 6
-				gzip -f "$FILE"
+				gzip -f "$file"
 
-				mv $FILE.gz ${FILE}${APPEND}
-				rm ${FILE}.copyhash 2>/dev/null
+				mv $file.gz ${file}${APPEND}
+				rm ${file}.copyhash 2>/dev/null
 
-				FILE="${FILE}${APPEND}"
-				FILESIZE_OLD="$FILESIZE"
-				FILESIZE="$( _file size "$FILE" )"
+				file="${file}${APPEND}"
+				filesize_old="$filesize"
+				filesize="$( _file size "$file" )"
 
-				divisor_valid "$FILESIZE_OLD" || FILESIZE_OLD=1
-				_log it $FUNC daemon info "compressed ($FILESIZE_OLD -> $FILESIZE bytes -> $(( FILESIZE * 100 / FILESIZE_OLD ))% on file '$FILE')"	# divisor_valid
+				divisor_valid "$filesize_old" || filesize_old=1
+				_log it $func daemon info "compressed ($filesize_old -> $filesize bytes -> $(( filesize * 100 / filesize_old ))% on file '$file')"	# divisor_valid
 			}
 		}
 
 
-		local HASH_NOW="$( _file hash "$FILE" )"
-		local HASH_OLD="$( cat "${FILE}.copyhash" 2>/dev/null )"
+		local hash_now="$( _file hash "$file" )"
+		local hash_old="$( cat "${file}.copyhash" 2>/dev/null )"
 
-		_log it $FUNC daemon debug "NOW:'$HASH_NOW'"
-		_log it $FUNC daemon debug "OLD:'$HASH_OLD'"
+		_log it $func daemon debug "NOW:'$hash_now'"
+		_log it $func daemon debug "OLD:'$hash_old'"
 
-		if [ "${HASH_OLD:=never_hashed}" != "$HASH_NOW" -a $FILESIZE -gt 0 ]; then	# file has changed
-			case "$COPYCOMMAND" in
+		if [ "${hash_old:=never_hashed}" != "$hash_now" -a $filesize -gt 0 ]; then	# file has changed
+			case "$copycommand" in
 				'scp'*)
-					pidof scp >/dev/null && COPYCOMMAND='false scp'
+					pidof scp >/dev/null && copycommand='false scp'
 				;;
 			esac
 
-			if $COPYCOMMAND "$FILE" "$DESTINATION" ; then
-				if echo "$FILE" | grep -q "$TODAY" && ! _filetype compressed "$FILE" ; then
-					_log it $FUNC daemon debug "copying '$FILE' ($FILESIZE bytes) was successful (is from today and uncompressed)"
-					printf '%s' "$HASH_NOW" >"${FILE}.copyhash"
+			if $copycommand "$file" "$destination" ; then
+				if echo "$file" | grep -q "$today" && ! _filetype compressed "$file" ; then
+					_log it $func daemon debug "copying '$file' ($filesize bytes) was successful (is from today and uncompressed)"
+					printf '%s' "$hash_now" >"${file}.copyhash"
 				else
-					_log it $FUNC daemon info "copying '$FILE' ($FILESIZE bytes) was successful - removing"
-					rm "$FILE" "${FILE}.copyhash" 2>/dev/null
+					_log it $func daemon info "copying '$file' ($filesize bytes) was successful - removing"
+					rm "$file" "${file}.copyhash" 2>/dev/null
 				fi
 
 				[ -e /tmp/ERROR_VDS ] && rm /tmp/ERROR_VDS
 			else
-				case "$COPYCOMMAND" in
+				case "$copycommand" in
 					'scp'*)
-						LOGPRIO="info"
+						logprio="info"
 					;;
 				esac
 
-				_log it $FUNC daemon $LOGPRIO "copying '$FILE' ($FILESIZE bytes) failed"
+				_log it $func daemon $logprio "copying '$file' ($filesize bytes) failed"
 				touch /tmp/ERROR_VDS
 			fi
 		else								# file unchanged
 			[ -e /tmp/ERROR_VDS ] || {				# no former error
-				echo "$FILE" | grep -q "$TODAY" || {		# not from today
-					_log it $FUNC daemon info "removing old '$FILE' ($FILESIZE bytes)"
-					rm "$FILE" "${FILE}.copyhash" 2>/dev/null
+				echo "$file" | grep -q "$today" || {		# not from today
+					_log it $func daemon info "removing old '$file' ($filesize bytes)"
+					rm "$file" "${file}.copyhash" 2>/dev/null
 				}
 			}
 		fi
@@ -306,52 +308,54 @@ func_ulog_logsaving ()
 
 func_backup_userdata ()		# and restore, if missing
 {
+	local url_backup
+	local tempfile
 	local funcname='backup_userdata'
-	local FUNC="backup_userdata"
-	local DESTINATION="$( uci get system.@vds[0].server )"	# root@intercity-vpn.de:/var/www/networks/liszt28/vds/
-	local FILE HASH HASH_LASTSEND HASH_SSH_PRIV size
-	local I=0
-	local FILELIST="$( _storage path )/db_backup.tgz"	# was: "/www/users_logged_in /www/cgi-bin/userdata.txt"
-	local SSH_IDENTITY="$( _ssh key_public_fingerprint_get keyfilename )"
+	local func="backup_userdata"
+	local destination="$( uci get system.@vds[0].server )"	# root@intercity-vpn.de:/var/www/networks/liszt28/vds/
+	local file hash hash_lastsend hash_ssh_priv size
+	local i=0
+	local filelist="$( _storage path )/db_backup.tgz"	# was: "/www/users_logged_in /www/cgi-bin/userdata.txt"
+	local ssh_identity="$( _ssh key_public_fingerprint_get keyfilename )"
 
-	[ -z "$DESTINATION" ] && {
-		_log it $FUNC daemon debug "no destination - abort"
+	[ -z "$destination" ] && {
+		_log it $func daemon debug "no destination - abort"
 		return 1
 	}
 
-	for FILE in $FILELIST; do {
-		HASH=
-		HASH_LASTSEND=
-		tempfile="/tmp/$( dirname "$FILE" | md5sum | cut -d' ' -f1 )$( basename "$FILE" )"
+	for file in $filelist; do {
+		hash=
+		hash_lastsend=
+		tempfile="/tmp/$( dirname "$file" | md5sum | cut -d' ' -f1 )$( basename "$file" )"
 
-		if [ -e "$FILE" ]; then
-			if [ "$FILE" = "/www/cgi-bin/db_backup.tgz" ]; then
-				tar -tzf "$FILE" || {
-					_log it $FUNC daemon alert "tar broken: $FILE"
+		if [ -e "$file" ]; then
+			if [ "$file" = "/www/cgi-bin/db_backup.tgz" ]; then
+				tar -tzf "$file" || {
+					_log it $func daemon alert "tar broken: $file"
 					return 1
 				}
 
-				HASH="$( find "$DIR_DATABASE" -type f | while read -r HASH; do cat "$HASH"; done | md5sum | cut -d' ' -f1 )"
+				hash="$( find "$DIR_DATABASE" -type f | while read -r hash; do cat "$hash"; done | md5sum | cut -d' ' -f1 )"
 			else
-				HASH="$( _file hash "$FILE" )"
+				hash="$( _file hash "$file" )"
 			fi
 
-			read -r HASH_LASTSEND 2>/dev/null <"$FILE.hashlastsend"
+			read -r hash_lastsend 2>/dev/null <"$file.hashlastsend"
 		else
-			_log it $FUNC daemon info "restoring userdata '$FILE' from monitoring server"
+			_log it $func daemon info "restoring userdata '$file' from monitoring server"
 
 			if _watch counter "/tmp/${funcname}_restore_counter" increment 1 max 7 ; then
-				HASH_SSH_PRIV="$( _file hash $SSH_IDENTITY )"
-				URL_BACKUP="$( uci get system.@monitoring[0].url )/vds/$( basename "$FILE" )_${HASH_SSH_PRIV}"
+				hash_ssh_priv="$( _file hash $ssh_identity )"
+				url_backup="$( uci get system.@monitoring[0].url )/vds/$( basename "$file" )_${hash_ssh_priv}"
 
-				_curl it "$URL_BACKUP" >"$tempfile" 120
+				_curl it "$url_backup" >"$tempfile" 120
 				size=$( _file size "$tempfile" )
 
 				if [ $size -gt 0 ]; then
-					_log it $FUNC daemon info "[OK] restored '$FILE'/'$tempfile' with $size bytes"
+					_log it $func daemon info "[OK] restored '$file'/'$tempfile' with $size bytes"
 				else
 					# e.g. ERROR 404
-					_log it $FUNC daemon info "[ERR] download '$FILE' from '$URL_BACKUP' failed ($size bytes)"
+					_log it $func daemon info "[ERR] download '$file' from '$url_backup' failed ($size bytes)"
 					rm "$tempfile"
 				fi
 
@@ -359,39 +363,39 @@ func_backup_userdata ()		# and restore, if missing
 					if [ $size -eq 0 ]; then
 						rm "$tempfile"
 					else
-						mv "$tempfile" "$FILE"
-						HASH="$( _file hash "$FILE" )"
-						printf '%s' "$HASH" >"$FILE.hashlastsend"
+						mv "$tempfile" "$file"
+						hash="$( _file hash "$file" )"
+						printf '%s' "$hash" >"$file.hashlastsend"
 
 						_db restore && rm "/tmp/${funcname}_restore_counter"
 					fi
 				else
-					_log it $FUNC daemon info "[ERR] restoring/download failed"
+					_log it $func daemon info "[ERR] restoring/download failed"
 				fi
 			else
-				_log it $FUNC daemon info "[ERR] restoring/download failed"
+				_log it $func daemon info "[ERR] restoring/download failed"
 			fi
 
 			continue
 		fi
 											# append hash of private ssh_key, for autofetching it
-		[ "$HASH" != "$HASH_LASTSEND" ] && {
-			I=$(( I + 1 ))
-			HASH_SSH_PRIV="$( _file hash $SSH_IDENTITY )"
+		[ "$hash" != "$hash_lastsend" ] && {
+			i=$(( i + 1 ))
+			hash_ssh_priv="$( _file hash $ssh_identity )"
 
 			_db backup "prepare_copy_to_server"
 
-			if   scp -i $SSH_IDENTITY "$FILE" "${DESTINATION}$( basename "$FILE" )_${HASH_SSH_PRIV}" ; then		# to make it secret
-				_log it $FUNC daemon info "copying '$FILE' ($( _file size "$FILE" ) bytes) was successful"
-				printf '%s' "$HASH" >"$FILE.hashlastsend"
+			if   scp -i $ssh_identity "$file" "${destination}$( basename "$file" )_${hash_ssh_priv}" ; then		# to make it secret
+				_log it $func daemon info "copying '$file' ($( _file size "$file" ) bytes) was successful"
+				printf '%s' "$hash" >"$file.hashlastsend"
 			else
-				_log it $FUNC daemon debug "copying '$FILE' ($( _file size "$FILE" ) bytes) was NOT successful"
+				_log it $func daemon debug "copying '$file' ($( _file size "$file" ) bytes) was NOT successful"
 			fi
 		}
 
 	} done
 
-	[ $I -eq 0 ] && _log it $FUNC daemon debug "no file has changed, no action"
+	[ $i -eq 0 ] && _log it $func daemon debug "no file has changed, no action"
 }
 
 [ -e /tmp/service_ulog_nowatching ] || {

@@ -32,6 +32,7 @@ _ipsystem_ipv4_extract_octetts()	# fixme! code duplication in sanitizer()
 
 _ipsystem_amiga()			# lannet  = 10.10.x.128/25
 {					# wifinet = 10.10.x.0/25
+	local o1 o2 o3
 	local nodenumber="$1"
 	local city=10
 	local network=10
@@ -90,23 +91,23 @@ EOF
 
 _ipsystem_ffsundi ()			# ARG1: - empty       -> has_nodenumber? -> output for my nodenumber
 {					#  	- "random" or empty && no_nodenumber?  -> output for random nodenumber
-	local NODE_NUMBER="$1"		#       - IP-address  -> output nodenumber
-	local CITY=10			#	- node-number -> output for this nodenumber, return 1 if not in range
-	local NW=10
-	local RANGE_START=2
-	local RANGE_END=254
-	local RANGE_FIRST_RANDOM=220
+	local node_number="$1"		#       - IP-address  -> output nodenumber
+	local city=10			#	- node-number -> output for this nodenumber, return 1 if not in range
+	local nw=10
+	local range_start=2
+	local range_end=254
+	local range_first_random=220
 	local oct1 oct2 oct3 oct4 oldIFS
 
-	  if [ -z "$NODE_NUMBER" ]; then
-		NODE_NUMBER="${NODENUMBER:-$( _math random_integer $RANGE_FIRST_RANDOM $RANGE_END )}"
-	elif [ "$NODE_NUMBER" = "random" ]; then
-		NODE_NUMBER=$( _math random_integer $RANGE_FIRST_RANDOM $RANGE_END )
-	elif [ "$( echo $NODE_NUMBER | sed 's/[^\.]//g' )" = '...' ]; then	# is IPv4
-		oldIFS="$IFS"; IFS='.'; explode $NODE_NUMBER; IFS="$oldIFS"
+	  if [ -z "$node_number" ]; then
+		node_number="${NODENUMBER:-$( _math random_integer $range_first_random $range_end )}"
+	elif [ "$node_number" = "random" ]; then
+		node_number=$( _math random_integer $range_first_random $range_end )
+	elif [ "$( echo $node_number | sed 's/[^\.]//g' )" = '...' ]; then	# is IPv4
+		oldIFS="$IFS"; IFS='.'; explode $node_number; IFS="$oldIFS"
 		oct1="$1"; oct2="$2"; oct3="$3"; oct4="$4"
 
-		[ $oct1 -eq $NW ] && [ $oct2 -eq $CITY ] && {
+		[ $oct1 -eq $nw ] && [ $oct2 -eq $city ] && {
 			  if [ $oct3 -eq 10 ]; then                echo $oct4		# input = wifi-ip4
 			elif [ $oct4 -ge 0 -a $oct4 -le 63 ]; then echo $oct3		# input = lan-ip4
 			fi
@@ -116,12 +117,12 @@ _ipsystem_ffsundi ()			# ARG1: - empty       -> has_nodenumber? -> output for my
 		return 1
 	fi
 
-	if test "$NODE_NUMBER" -ge $RANGE_START -a "$NODE_NUMBER" -le $RANGE_END 2>/dev/null; then
-		local S=0			# subnetstart 	e.g. network.city.100.${S}
-		local N=$NODE_NUMBER		# nodenumber_id	e.g. network.city.${N}.0
+	if test "$node_number" -ge $range_start -a "$node_number" -le $range_end 2>/dev/null; then
+		local s=0			# subnetstart 	e.g. network.city.100.${S}
+		local n=$node_number		# nodenumber_id	e.g. network.city.${N}.0
 		local random='false'
 
-		if [ "$NODE_NUMBER" -ge $RANGE_FIRST_RANDOM ]; then
+		if [ "$node_number" -ge $range_first_random ]; then
 			random='true'
 		fi
 	else
@@ -129,65 +130,65 @@ _ipsystem_ffsundi ()			# ARG1: - empty       -> has_nodenumber? -> output for my
 	fi
 
 	cat<<EOF
-NODE_NUMBER=$NODE_NUMBER
+NODE_NUMBER=$node_number
 NODE_NUMBER_RANDOM=$random
-OLSR_HNA=$NW.$CITY.$N.$S/25
+OLSR_HNA=$nw.$city.$n.$s/25
 
-LAN_ADR=$NW.$CITY.$N.$(( S + 1 ))
-LAN_IP=$NW.$CITY.$N.$(( S + 1 ))/26
-LAN_IP_1ST=$NW.$CITY.$N.$(( S + 2 ))/26
+LAN_ADR=$nw.$city.$n.$(( s + 1 ))
+LAN_IP=$nw.$city.$n.$(( s + 1 ))/26
+LAN_IP_1ST=$nw.$city.$n.$(( s + 2 ))/26
 LAN_PRE=26
 LAN_DHCP_PRE=26
 LAN_DHCP_NUM=40
 LAN_DHCP_LEASETIME=12h
 
-WAN_ADR=$NW.$CITY.$N.$(( S + 61 ))
+WAN_ADR=$nw.$city.$n.$(( s + 61 ))
 WAN_PRE=30
-WAN_IP=$NW.$CITY.$N.$(( S + 61 ))/30
+WAN_IP=$nw.$city.$n.$(( s + 61 ))/30
 
-WIFI_ADR=$NW.$CITY.10.$NODE_NUMBER
-WIFI_IP=$NW.$CITY.10.$NODE_NUMBER/8
-WIFI_IP_1ST=$NW.$CITY.$NODE_NUMBER.97
+WIFI_ADR=$nw.$city.10.$node_number
+WIFI_IP=$nw.$city.10.$node_number/8
+WIFI_IP_1ST=$nw.$city.$node_number.97
 WIFI_PRE=8
 WIFI_DHCP_PRE=28
 WIFI_DHCP_NUM=14
 WIFI_DHCP_LEASETIME=2h
 
-DHCP_LAN="$NW.$CITY.$NODE_NUMBER.$(( S + 2 ))/26,40,12h"
-DHCP_WIFI="$NW.$CITY.$NODE_NUMBER.97/28,14,2h"
+DHCP_LAN="$nw.$city.$node_number.$(( s + 2 ))/26,40,12h"
+DHCP_WIFI="$nw.$city.$node_number.97/28,14,2h"
 # ---
-FFF_CITY=$CITY
-FFF_NET=$NW
-FFF_NODE=$NODE_NUMBER
-FFF_HNA=$NW.$CITY.$N.$S/25
-LANADR=$NW.$CITY.$N.$(( S + 1 ))
-LAN1ST=$NW.$CITY.$N.$(( S + 2 ))
+FFF_CITY=$city
+FFF_NET=$nw
+FFF_NODE=$node_number
+FFF_HNA=$nw.$city.$n.$s/25
+LANADR=$nw.$city.$n.$(( s + 1 ))
+LAN1ST=$nw.$city.$n.$(( s + 2 ))
 LANMSK=255.255.255.192
-LANBRC=$NW.$CITY.$N.$(( S + 63 ))
-LANNET=$NW.$CITY.$N.$S
+LANBRC=$nw.$city.$n.$(( s + 63 ))
+LANNET=$nw.$city.$n.$s
 LANPRE=26
-LANDHCPSTART=$(( S + 2 ))
+LANDHCPSTART=$(( s + 2 ))
 LANDHCPNUM=40
-WIFIADR=$NW.$CITY.10.$NODE_NUMBER
-WIFI1ST=$NW.$CITY.$NODE_NUMBER.97
+WIFIADR=$nw.$city.10.$node_number
+WIFI1ST=$nw.$city.$node_number.97
 WIFIMSK=255.255.255.240
-WIFIBRC=$NW.$CITY.$N.111
-WIFINET=$NW.$CITY.$N.96
+WIFIBRC=$nw.$city.$n.111
+WIFINET=$nw.$city.$n.96
 WIFIPRE=28
-WANADR=$NW.$CITY.$N.61
-WAN1ST=$NW.$CITY.$N.62
+WANADR=$nw.$city.$n.61
+WAN1ST=$nw.$city.$n.62
 WANMSK=255.255.255.252
-WANBRC=$NW.$CITY.$N.63
-WANNET=$NW.$CITY.$N.60
+WANBRC=$nw.$city.$n.63
+WANNET=$nw.$city.$n.60
 WANPRE=30
-WIFIDHCPSTART=$NW.$CITY.$N.98
+WIFIDHCPSTART=$nw.$city.$n.98
 WIFIDHCPNUM=14
-WIFIVPNSERVERADR=$NW.$CITY.$N.110
-WIFIVPNCLIENTADR=$NW.$CITY.$N.109
-WIFIVPNNET=$NW.$CITY.$N.108
-WIFIVPNBRC=$NW.$CITY.$N.111
+WIFIVPNSERVERADR=$nw.$city.$n.110
+WIFIVPNCLIENTADR=$nw.$city.$n.109
+WIFIVPNNET=$nw.$city.$n.108
+WIFIVPNBRC=$nw.$city.$n.111
 WIFIVPNPRE=30
-ROAMING_IP4=172.31.$CITY.$NW
+ROAMING_IP4=172.31.$city.$nw
 ROAMING_PRE=24
 EOF
 }

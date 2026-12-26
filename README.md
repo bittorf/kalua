@@ -482,3 +482,19 @@ Special UCI-variables
 	system.@webcam[0].flip_y		- bool
 	system.@webcam[0].disabled		- bool
 	system.@webcam[0].dslr_upload		- bool
+
+# Tests
+
+Required tools (Debian packages):
+`git`, `universal-ctags`, `shellcheck`, `codespell`, `shfmt`, `jq`,
+`tidy`, `php-cli`, `cppcheck`, `acorn`, `cheerio` (e.g. `npm install -g acorn cheerio`).
+
+Missing or broken tools are reported explicitly and abort the tests.
+
+- syntax and fast checks: `openwrt-build/build.sh --check`
+- complete test suite: `openwrt-build/build.sh --unittest`
+  or after building `/tmp/loader`: `tests/test_all.sh now`
+- variable scope/naming check (local lowercase, global UPPERCASE):
+  `tests/check_variable_scope.sh <file...>` (needs `shfmt`, `jq`, `awk`)
+- justified variable exceptions: `tests/variable_scope.allow`
+- justified codespell exceptions: `tests/codespell-ignore-words.txt`

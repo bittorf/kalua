@@ -86,6 +86,7 @@ _db_check_remove_superfluous_files()
 
 _db_lock()
 {
+	local reason
 	local funcname='db_lock'
 	local mode="$1"			# now|free|reason
 	local context="${2:-unset_context}"
@@ -616,17 +617,17 @@ _db_user_macenabled_comment_get()
 _db_user()			# poormens_db: each line has: ID=<integer>;A="";B="";C="";D="";...;   	# autocreated is ID = linenumber = index
 {
 	local funcname="db_user"
-	local TABLE="$1"
-	local ACTION="$2"
-	local ID="$3"		# is set to 'autoid' when action is 'add'
+	local table="$1"
+	local action="$2"
+	local id="$3"		# is set to 'autoid' when action is 'add'
 	local OPTION="$4"
-	local OPTION2="$5"
-	local OBJ='' ELEMENTS='' REWRITE_VARS='' SHORT_VAR='' N='' LIST='' VALUE='' FILL=''
+	local option2="$5"
+	local obj='' elements='' rewrite_vars='' short_var='' n='' list='' VALUE='' fill=''
 
-	case "$TABLE" in
-		profile) ELEMENTS="NAME COMMENT AUTOGENERATE TIME_MODEL MAX_TIME MAX_TRAFFIC MAX_SPEED_UP MAX_SPEED_DOWN LANDING_URL COST CURRENCY" ;;
-		login)   ELEMENTS="PROFILE_ID COMMENT USERNAME PASSWORD DEVICE_QUANTITY INSTALLED FUZZY USED" ;;
-		device)  ELEMENTS="USER_ID MAC DEVTYPE LANG FIRSTSEEN LASTSEEN USED_TRAFFIC USED_TIME USED_TRAFFIC_TODAY USED_TIME_TODAY ISOLATION" ;;
+	case "$table" in
+		profile) elements="NAME COMMENT AUTOGENERATE TIME_MODEL MAX_TIME MAX_TRAFFIC MAX_SPEED_UP MAX_SPEED_DOWN LANDING_URL COST CURRENCY" ;;
+		login)   elements="PROFILE_ID COMMENT USERNAME PASSWORD DEVICE_QUANTITY INSTALLED FUZZY USED" ;;
+		device)  elements="USER_ID MAC DEVTYPE LANG FIRSTSEEN LASTSEEN USED_TRAFFIC USED_TIME USED_TRAFFIC_TODAY USED_TIME_TODAY ISOLATION" ;;
 		*)
 			echo "Usage: _db user <table> <action>"
 			echo "       _db user profile|login|device show [<id>|last|\"elementA elementB ... elementN\"]"
@@ -638,40 +639,40 @@ _db_user()			# poormens_db: each line has: ID=<integer>;A="";B="";C="";D="";...;
 		;;
 	esac
 
-	local DIR="$DIR_DATABASE/USER/$TABLE"
-	[ -e "$TMPDIR/db_restore-error" ] || mkdir -p "$DIR"
+	local dir="$DIR_DATABASE/USER/$table"
+	[ -e "$TMPDIR/db_restore-error" ] || mkdir -p "$dir"
 
-	case "$ACTION" in
+	case "$action" in
 		query)
-			case "$ID" in
+			case "$id" in
 				profile_id)
-					ID='string2id'
+					id='string2id'
 					# workaround against SC2089
 					# was: OPTION="A='$OPTION';"
 					eval OPTION="A=\'$OPTION\'\;"		# FIXME!
 				;;
 			esac
 
-			case "$ID" in
+			case "$id" in
 				hash2id)
 					# TODO: proper returncode if empty result?
-					[ -e "$DIR/meta_index" ] || return 1
+					[ -e "$dir/meta_index" ] || return 1
 
-					local HASH="$OPTION"
+					local hash="$OPTION"
 					# must be compatible with used hash-algo in db_hash()
-					[ ${#HASH} -eq 32 ] || return 1
-					local cachefile="/tmp/dbcache/hash2id_$HASH"
+					[ ${#hash} -eq 32 ] || return 1
+					local cachefile="/tmp/dbcache/hash2id_$hash"
 
 					cat "$cachefile" 2>/dev/null || {
 						mkdir -p '/tmp/dbcache'
 						touch "$cachefile"	# better would be to wait if the same hash is queried during sed-call
 
-						_db lock now "searching: hash2id: $HASH"
-						if [ "$OPTION2" = 'last' ]; then
+						_db lock now "searching: hash2id: $hash"
+						if [ "$option2" = 'last' ]; then
 							# this path seems unused
-							grep -Fs -n -m1 "$HASH" "$DIR/meta_index" '/tmp/USERDB_COPY' | cut -d':' -f2 >"$cachefile"
+							grep -Fs -n -m1 "$hash" "$dir/meta_index" '/tmp/USERDB_COPY' | cut -d':' -f2 >"$cachefile"
 						else
-							grep -Fs -n -m1 "$HASH" "$DIR/meta_index" '/tmp/USERDB_COPY' | cut -d':' -f2 >"$cachefile"
+							grep -Fs -n -m1 "$hash" "$dir/meta_index" '/tmp/USERDB_COPY' | cut -d':' -f2 >"$cachefile"
 						fi
 						_db lock free 'searching'
 
@@ -680,21 +681,21 @@ _db_user()			# poormens_db: each line has: ID=<integer>;A="";B="";C="";D="";...;
 				;;
 				string2id)
 					# TODO: proper returncode if empty result?
-					[ -e "$DIR/rows" ] || return 1
-					local STRING="$OPTION"
-					local cachefile="/tmp/dbcache/string2id_$STRING"
+					[ -e "$dir/rows" ] || return 1
+					local string="$OPTION"
+					local cachefile="/tmp/dbcache/string2id_$string"
 
-					if   [ "$OPTION2" = 'last' ]; then
-						sed -n "/$STRING/=" "$DIR/rows" | tail -n1
-					elif [ "$OPTION2" = "all" ]; then
-						sed -n "/$STRING/=" "$DIR/rows"
+					if   [ "$option2" = 'last' ]; then
+						sed -n "/$string/=" "$dir/rows" | tail -n1
+					elif [ "$option2" = "all" ]; then
+						sed -n "/$string/=" "$dir/rows"
 					else
 						cat "$cachefile" 2>/dev/null || {
 							mkdir -p '/tmp/dbcache'
 							touch "$cachefile"	# FIXME
 
-							_db lock now "searching: string2id: $STRING"
-							grep -Fs -n -m1 "$STRING" "$DIR/rows" '/tmp/USERDB_COPY' | cut -d':' -f2 >"$cachefile"
+							_db lock now "searching: string2id: $string"
+							grep -Fs -n -m1 "$string" "$dir/rows" '/tmp/USERDB_COPY' | cut -d':' -f2 >"$cachefile"
 							_db lock free 'searching'
 
 							cat "$cachefile"
@@ -702,9 +703,9 @@ _db_user()			# poormens_db: each line has: ID=<integer>;A="";B="";C="";D="";...;
 					fi
 				;;
 				string2id_list)
-					[ -e "$DIR/rows" ] || return 1
-					local STRING="$OPTION"
-					grep -Fn "$STRING" "$DIR/rows" | cut -d':' -f1
+					[ -e "$dir/rows" ] || return 1
+					local string="$OPTION"
+					grep -Fn "$string" "$dir/rows" | cut -d':' -f1
 				;;
 			esac
 		;;
@@ -721,14 +722,14 @@ _db_user()			# poormens_db: each line has: ID=<integer>;A="";B="";C="";D="";...;
 				return 1
 			}
 
-			local INDEX_PRODUCTION="$DIR/meta_index"
-			local INDEX="$INDEX_PRODUCTION.temp"
-			cp "$INDEX_PRODUCTION" "$INDEX"
+			local index_production="$dir/meta_index"
+			local index="$index_production.temp"
+			cp "$index_production" "$index"
 
-			local LOGIN_ID USERNAME PASSWORD FUZZY HASH HASH_INPUT LIST_HASH_INPUT
-			local REST_USERNAME REST_PASSWORD LIST_LOGINS HOST LIST_HOSTS
-			local USERNAME_CHAR1_LOWER USERNAME_CHAR1_UPPER PASSWORD_CHAR1_LOWER PASSWORD_CHAR1_UPPER
-			local H1 H2 H3 H4 H5 H6 H7 H8
+			local login_id USERNAME PASSWORD FUZZY hash hash_input list_hash_input
+			local rest_username rest_password list_logins host list_hosts
+			local username_char1_lower username_char1_upper password_char1_lower password_char1_upper
+			local h1 h2 h3 h4 h5 h6 h7 h8
 			local is_mac j
 
 			is_5digits()
@@ -744,15 +745,15 @@ _db_user()			# poormens_db: each line has: ID=<integer>;A="";B="";C="";D="";...;
 
 			create_index()
 			{
-				LIST_LOGINS="$( _db user login list ${ID:-all} $OPTION )"
-				j=$( _list count_elements "$LIST_LOGINS" )
+				list_logins="$( _db user login list ${id:-all} $OPTION )"
+				j=$( _list count_elements "$list_logins" )
 				[ $j -gt 32 ] && {
 					_log it db_create_index daemon alert "start: $j elements"
 				}
 
-				for LOGIN_ID in $LIST_LOGINS; do {
+				for login_id in $list_logins; do {
 					USERNAME=
-					eval $( _db user login show "$LOGIN_ID" 'USERNAME PASSWORD FUZZY DEVICE_QUANTITY COMMENT' )
+					eval $( _db user login show "$login_id" 'USERNAME PASSWORD FUZZY DEVICE_QUANTITY COMMENT' )
 
 					bool_true 'system.@weblogin[0].db_forcefuzzy' && FUZZY='1'
 
@@ -775,62 +776,62 @@ _db_user()			# poormens_db: each line has: ID=<integer>;A="";B="";C="";D="";...;
 					fi
 
 					if   [ -n "$is_mac" ]; then
-						LIST_HOSTS="$PASSWORD"
+						list_hosts="$PASSWORD"
 
-						if [ -z "$LIST_HOSTS" ]; then
-							LIST_HASH_INPUT="$USERNAME"
+						if [ -z "$list_hosts" ]; then
+							list_hash_input="$USERNAME"
 						else
-							if is_5digits "$HOST"; then		# this was an autogenerated password
-								LIST_HASH_INPUT="$USERNAME"
+							if is_5digits "$host"; then		# this was an autogenerated password
+								list_hash_input="$USERNAME"
 							else
-								for HOST in $LIST_HOSTS; do {
-									LIST_HASH_INPUT="${LIST_HASH_INPUT}${USERNAME}${HOST} "
+								for host in $list_hosts; do {
+									list_hash_input="${list_hash_input}${USERNAME}${host} "
 								} done
 							fi
 						fi
 
 					elif [ -z "$FUZZY" ]; then
-						LIST_HASH_INPUT="$USERNAME$PASSWORD"
+						list_hash_input="$USERNAME$PASSWORD"
 					else
-						REST_USERNAME="$( echo "$USERNAME" | cut -b2-99 )"
-						REST_PASSWORD="$( echo "$PASSWORD" | cut -b2-99 )"
+						rest_username="$( echo "$USERNAME" | cut -b2-99 )"
+						rest_password="$( echo "$PASSWORD" | cut -b2-99 )"
 
 						_sanitizer include
-						USERNAME_CHAR1_LOWER="$( _sanitizer run "$USERNAME" length:1 lowercase )"
-						USERNAME_CHAR1_UPPER="$( _sanitizer run "$USERNAME" length:1 uppercase )"
-						PASSWORD_CHAR1_LOWER="$( _sanitizer run "$PASSWORD" length:1 lowercase )"
-						PASSWORD_CHAR1_UPPER="$( _sanitizer run "$PASSWORD" length:1 uppercase )"
+						username_char1_lower="$( _sanitizer run "$USERNAME" length:1 lowercase )"
+						username_char1_upper="$( _sanitizer run "$USERNAME" length:1 uppercase )"
+						password_char1_lower="$( _sanitizer run "$PASSWORD" length:1 lowercase )"
+						password_char1_upper="$( _sanitizer run "$PASSWORD" length:1 uppercase )"
 
-						H1="${USERNAME_CHAR1_LOWER}${REST_USERNAME}${PASSWORD_CHAR1_LOWER}${REST_PASSWORD}"
-						H2="${USERNAME_CHAR1_UPPER}${REST_USERNAME}${PASSWORD_CHAR1_LOWER}${REST_PASSWORD}"
-						H3="${USERNAME_CHAR1_LOWER}${REST_USERNAME}${PASSWORD_CHAR1_UPPER}${REST_PASSWORD}"
-						H4="${USERNAME_CHAR1_UPPER}${REST_USERNAME}${PASSWORD_CHAR1_UPPER}${REST_PASSWORD}"
+						h1="${username_char1_lower}${rest_username}${password_char1_lower}${rest_password}"
+						h2="${username_char1_upper}${rest_username}${password_char1_lower}${rest_password}"
+						h3="${username_char1_lower}${rest_username}${password_char1_upper}${rest_password}"
+						h4="${username_char1_upper}${rest_username}${password_char1_upper}${rest_password}"
 
-						H5="${PASSWORD_CHAR1_LOWER}${REST_PASSWORD}${USERNAME_CHAR1_LOWER}${REST_USERNAME}"
-						H6="${PASSWORD_CHAR1_UPPER}${REST_PASSWORD}${USERNAME_CHAR1_LOWER}${REST_USERNAME}"
-						H7="${PASSWORD_CHAR1_LOWER}${REST_PASSWORD}${USERNAME_CHAR1_UPPER}${REST_USERNAME}"
-						H8="${PASSWORD_CHAR1_UPPER}${REST_PASSWORD}${USERNAME_CHAR1_UPPER}${REST_USERNAME}"
+						h5="${password_char1_lower}${rest_password}${username_char1_lower}${rest_username}"
+						h6="${password_char1_upper}${rest_password}${username_char1_lower}${rest_username}"
+						h7="${password_char1_lower}${rest_password}${username_char1_upper}${rest_username}"
+						h8="${password_char1_upper}${rest_password}${username_char1_upper}${rest_username}"
 
-						HASH="$(         _db hash "$H1" )"		# respects spaces in username or password
-						HASH="${HASH} $( _db hash "$H2" )"
-						HASH="${HASH} $( _db hash "$H3" )"
-						HASH="${HASH} $( _db hash "$H4" )"
-						HASH="${HASH} $( _db hash "$H5" )"
-						HASH="${HASH} $( _db hash "$H6" )"
-						HASH="${HASH} $( _db hash "$H7" )"
-						HASH="${HASH} $( _db hash "$H8" )"
+						hash="$(         _db hash "$h1" )"		# respects spaces in username or password
+						hash="${hash} $( _db hash "$h2" )"
+						hash="${hash} $( _db hash "$h3" )"
+						hash="${hash} $( _db hash "$h4" )"
+						hash="${hash} $( _db hash "$h5" )"
+						hash="${hash} $( _db hash "$h6" )"
+						hash="${hash} $( _db hash "$h7" )"
+						hash="${hash} $( _db hash "$h8" )"
 
-						echo "$HASH"
-						LIST_HASH_INPUT=
+						echo "$hash"
+						list_hash_input=
 					fi
 
-					HASH=
-					for HASH_INPUT in $LIST_HASH_INPUT; do {
-						HASH="${HASH}$( _db hash "$HASH_INPUT" ) "
+					hash=
+					for hash_input in $list_hash_input; do {
+						hash="${hash}$( _db hash "$hash_input" ) "
 					} done
 
 					# speedcode
-					case "$LIST_HASH_INPUT" in
+					case "$list_hash_input" in
 						'')
 						;;
 						*)
@@ -838,20 +839,20 @@ _db_user()			# poormens_db: each line has: ID=<integer>;A="";B="";C="";D="";...;
 								'')
 									case "$COMMENT" in
 										'')
-											echo "$HASH"
+											echo "$hash"
 										;;
 										*)
-											echo "$HASH comment: $COMMENT"
+											echo "$hash comment: $COMMENT"
 										;;
 									esac
 								;;
 								*)
 									case "$COMMENT" in
 										'')
-											echo "$HASH mac: $is_mac"
+											echo "$hash mac: $is_mac"
 										;;
 										*)
-											echo "$HASH mac: $is_mac = $COMMENT"
+											echo "$hash mac: $is_mac = $COMMENT"
 										;;
 									esac
 								;;
@@ -861,8 +862,8 @@ _db_user()			# poormens_db: each line has: ID=<integer>;A="";B="";C="";D="";...;
 				} done
 			}
 
-			_stopwatch start $ACTION
-			echo "index_gen.ID:${ID}_OPTION:$OPTION" >'/tmp/CRON_OVERLOAD'
+			_stopwatch start $action
+			echo "index_gen.ID:${id}_OPTION:$OPTION" >'/tmp/CRON_OVERLOAD'
 
 			# e.g.:
 			# _db user login index_gen
@@ -872,40 +873,40 @@ _db_user()			# poormens_db: each line has: ID=<integer>;A="";B="";C="";D="";...;
 			# $ID     = last|lock
 			# $OPTION = 1 or $LOGIN_ID
 
-			case "$ID" in
+			case "$id" in
 				'')
-					create_index >"$INDEX"
+					create_index >"$index"
 				;;
 				lock)
-					sed -i "${OPTION}s/^.*/# locked/" "$INDEX"
+					sed -i "${OPTION}s/^.*/# locked/" "$index"
 				;;
 				*)
-					create_index >>"$INDEX"		# append
+					create_index >>"$index"		# append
 				;;
 			esac
 
 			rm "/tmp/CRON_OVERLOAD"
-			_stopwatch stop "$ACTION" quiet "$( _db user login list linecount )" "tickets"
+			_stopwatch stop "$action" quiet "$( _db user login list linecount )" "tickets"
 
-			if [ $( _file size "$INDEX" ) -gt 0 ]; then		# fixme! lowram?
-				if [ "${ID} ${OPTION}" = "last 1" ]; then
+			if [ $( _file size "$index" ) -gt 0 ]; then		# fixme! lowram?
+				if [ "${id} ${OPTION}" = "last 1" ]; then
 					_db lock free
 					echo >>$SCHEDULER '_db backup index_generated_last1'
 				else
-					if mv "$INDEX" "$INDEX_PRODUCTION"; then
+					if mv "$index" "$index_production"; then
 						_db lock free
-						_log it $funcname daemon info "$ACTION: wrote '$INDEX' -> '$INDEX_PRODUCTION'"
+						_log it $funcname daemon info "$action: wrote '$index' -> '$index_production'"
 						_db backup "index_generated_full"
 					else
 						_db lock free
-						_log it $funcname daemon sms "$ACTION: [ERR] during mv '$INDEX' -> '$INDEX_PRODUCTION'"
+						_log it $funcname daemon sms "$action: [ERR] during mv '$index' -> '$index_production'"
 						touch '/tmp/FREE'
 					fi
 				fi
 			else
 				# FIXME! - go into FREE mode?
-				_log it $funcname daemon sms "$ACTION: 0byte: $INDEX' - removing"
-				rm "$INDEX"
+				_log it $funcname daemon sms "$action: 0byte: $index' - removing"
+				rm "$index"
 
 				_db lock free
 			fi
@@ -914,93 +915,93 @@ _db_user()			# poormens_db: each line has: ID=<integer>;A="";B="";C="";D="";...;
 			_db generate_grepable_index
 		;;
 		list)
-			[ -e "$DIR/rows" ] || return 1
+			[ -e "$dir/rows" ] || return 1
 
-			case "$ID" in
+			case "$id" in
 				all)
-					sed -n '/./=' "$DIR/rows"
+					sed -n '/./=' "$dir/rows"
 				;;
 				linecount)
-					grep -Fc 'A=' "$DIR/rows"
+					grep -Fc 'A=' "$dir/rows"
 				;;
 				last)
-					sed -n '/A=/=' "$DIR/rows" | tail -n ${OPTION:-1}
+					sed -n '/A=/=' "$dir/rows" | tail -n ${OPTION:-1}
 				;;
 				first)
-					sed -n '/A=/=' "$DIR/rows" | head -n ${OPTION:-1}
+					sed -n '/A=/=' "$dir/rows" | head -n ${OPTION:-1}
 				;;
 				reverse)
-					sed -n '/A=/=' "$DIR/rows" | sed '1!G;h;$!d'
+					sed -n '/A=/=' "$dir/rows" | sed '1!G;h;$!d'
 				;;
 				range)
-					local RANGE_START="$OPTION"
-					local RANGE_END="$OPTION2"
+					local range_start="$OPTION"
+					local range_end="$option2"
 
-					[ "$RANGE_END" -le "$RANGE_START" ] && return 1
+					[ "$range_end" -le "$range_start" ] && return 1
 
-					sed -n '/A=/=' "$DIR/rows" | sed -n "/^${RANGE_START}$/,/^${RANGE_END}$/p"
+					sed -n '/A=/=' "$dir/rows" | sed -n "/^${range_start}$/,/^${range_end}$/p"
 				;;
 				*)
-					sed -n '/A=/=' "$DIR/rows"
+					sed -n '/A=/=' "$dir/rows"
 				;;
 			esac
 		;;
 		show)						# fixme! idea: always write userwish/$OPTION in output, e.g. USERNAME=;PASSWORD=;
-			[ -e "$DIR/rows" ] || return 1
+			[ -e "$dir/rows" ] || return 1
 
-			[ "$ID" = 'last' ] && {
-				ID="$( wc -l <"$DIR/rows" )"
+			[ "$id" = 'last' ] && {
+				id="$( wc -l <"$dir/rows" )"
 			}
 
 			table_element_is_part_of_user_wish_or_wanted()
 			{
 				case "$OPTION" in
 					      '') return 0 ;;
-					*"$OBJ"*) return 0 ;;
+					*"$obj"*) return 0 ;;
 					       *) return 1 ;;
 				esac
 			}
 
-			for OBJ in $ELEMENTS; do {
-				case "$SHORT_VAR" in
-					A) SHORT_VAR="B" ;;
-					B) SHORT_VAR="C" ;;
-					C) SHORT_VAR="D" ;;
-					D) SHORT_VAR="E" ;;
-					E) SHORT_VAR="F" ;;
-					F) SHORT_VAR="G" ;;
-					G) SHORT_VAR="H" ;;
-					H) SHORT_VAR="I" ;;
-					I) SHORT_VAR="J" ;;
-					J) SHORT_VAR="K" ;;
-					K) SHORT_VAR="L" ;;
+			for obj in $elements; do {
+				case "$short_var" in
+					A) short_var="B" ;;
+					B) short_var="C" ;;
+					C) short_var="D" ;;
+					D) short_var="E" ;;
+					E) short_var="F" ;;
+					F) short_var="G" ;;
+					G) short_var="H" ;;
+					H) short_var="I" ;;
+					I) short_var="J" ;;
+					J) short_var="K" ;;
+					K) short_var="L" ;;
 					*)
-						SHORT_VAR="A"
+						short_var="A"
 
 						table_element_is_part_of_user_wish_or_wanted && {
-							OBJ="ID=${ID};${OBJ}"
-							REWRITE_VARS="${REWRITE_VARS}s/${FILL}${SHORT_VAR}=/${FILL}${OBJ}=/;"
+							obj="ID=${id};${obj}"
+							rewrite_vars="${rewrite_vars}s/${fill}${short_var}=/${fill}${obj}=/;"
 						}
 
-						FILL=";"
+						fill=";"
 						continue
 					;;
 				esac
 
 				table_element_is_part_of_user_wish_or_wanted && {
-					REWRITE_VARS="${REWRITE_VARS}s/${FILL}${SHORT_VAR}=/${FILL}${OBJ}=/;"
+					rewrite_vars="${rewrite_vars}s/${fill}${short_var}=/${fill}${obj}=/;"
 				}
 
-				FILL=';'
+				fill=';'
 			} done
 
 			# FIXME! ID is e.g. ID=12920;A='94';B='60
-			isnumber "$ID" || ID="$( echo "$ID" | cut -d'=' -f2 | cut -d';' -f1 )"	# -> 12920
-			sed -n "$ID{${REWRITE_VARS}p;q}" "$DIR/rows"		# fixme! return ERROR on nonexisting line
+			isnumber "$id" || id="$( echo "$id" | cut -d'=' -f2 | cut -d';' -f1 )"	# -> 12920
+			sed -n "$id{${rewrite_vars}p;q}" "$dir/rows"		# fixme! return ERROR on nonexisting line
 		;;
 		del)
 			_db lock now "$funcname() $*" || return 1
-			sed -i "${ID}s/^.*/#/" "$DIR/rows"
+			sed -i "${id}s/^.*/#/" "$dir/rows"
 			_db lock free
 		;;
 		add|update)				# fixme! if "add" is used, ID=<integer> is not in line?
@@ -1008,16 +1009,16 @@ _db_user()			# poormens_db: each line has: ID=<integer>;A="";B="";C="";D="";...;
 
 			local USERNAME profile_name=
 
-			case "$ACTION" in
-				add) 	N=3 ;;		# args are without ID (is autogenerated)
-				update) N=4 ;;
+			case "$action" in
+				add) 	n=3 ;;		# args are without ID (is autogenerated)
+				update) n=4 ;;
 			esac
 
-			SHORT_VAR=
-			for OBJ in $ELEMENTS; do {
-				eval "VALUE=\"\${$N}\""
+			short_var=
+			for obj in $elements; do {
+				eval "VALUE=\"\${$n}\""
 
-				case "${TABLE}_${OBJ}" in
+				case "${table}_${obj}" in
 					login_USERNAME)
 						_net ismacaddress "$VALUE" && {
 							VALUE="$( _sanitizer run "$VALUE" lowercase mac )"
@@ -1041,7 +1042,7 @@ _db_user()			# poormens_db: each line has: ID=<integer>;A="";B="";C="";D="";...;
 					;;
 				esac
 
-				case "${VALUE}${TABLE}_${OBJ}" in				# fixme! this a hack? (this ask's for an empty "$VALUE"!)
+				case "${VALUE}${table}_${obj}" in				# fixme! this a hack? (this ask's for an empty "$VALUE"!)
 					login_USERNAME)
 						if [ -n "$profile_name" ]; then
 							# 'room 231' -> 231
@@ -1074,36 +1075,36 @@ _db_user()			# poormens_db: each line has: ID=<integer>;A="";B="";C="";D="";...;
 					;;
 				esac
 
-				case "$SHORT_VAR" in
-					A) SHORT_VAR="B" ;;
-					B) SHORT_VAR="C" ;;
-					C) SHORT_VAR="D" ;;
-					D) SHORT_VAR="E" ;;
-					E) SHORT_VAR="F" ;;
-					F) SHORT_VAR="G" ;;
-					G) SHORT_VAR="H" ;;
-					H) SHORT_VAR="I" ;;
-					I) SHORT_VAR="J" ;;
-					J) SHORT_VAR="K" ;;
-					K) SHORT_VAR="L" ;;
-					*) SHORT_VAR="A" ;;
+				case "$short_var" in
+					A) short_var="B" ;;
+					B) short_var="C" ;;
+					C) short_var="D" ;;
+					D) short_var="E" ;;
+					E) short_var="F" ;;
+					F) short_var="G" ;;
+					G) short_var="H" ;;
+					H) short_var="I" ;;
+					I) short_var="J" ;;
+					J) short_var="K" ;;
+					K) short_var="L" ;;
+					*) short_var="A" ;;
 				esac
 
-				LIST="${LIST}$SHORT_VAR='$VALUE';"
-				N=$(( N + 1 ))
+				list="${list}$short_var='$VALUE';"
+				n=$(( n + 1 ))
 			} done
 
-			case "$ACTION" in
+			case "$action" in
 				add)
-					echo "$LIST" >>"$DIR/rows"
+					echo "$list" >>"$dir/rows"
 				;;
 				update)
-					local TAB="	"		# sed-field-separator
-					sed -i "${ID}s${TAB}^.*${TAB}ID=$ID;$LIST${TAB}" "$DIR/rows"
+					local tab="	"		# sed-field-separator
+					sed -i "${id}s${tab}^.*${tab}ID=$id;$list${tab}" "$dir/rows"
 				;;
 			esac
 
-			case "$TABLE" in
+			case "$table" in
 				profile)
 					# fixme! must be faster
 					echo >>$SCHEDULER '_db backup profile_added_or_changed'
@@ -1168,34 +1169,34 @@ _db_autocreate_tickets_and_send_mail()
 {
 	local funcname="db_autocreate_tickets_and_send_mail"
 	local PROFILE_ID="${1:-$( _db user profile list first )}"	# or list if login-ID's
-	local USECASE="${2:-autogenerate_tickets}"			# <autogenerate_tickets|existing_tickets>
+	local usecase="${2:-autogenerate_tickets}"			# <autogenerate_tickets|existing_tickets>
 	local logprio="alert"						# fixme! later: sms?
 
 	export USERNAME=	# otherwise we get empty passwords -> see db()
 
-	local TICKET_QUANTITY=32
-	local COUNTER NAME LOGIN LIST_ID
+	local ticket_quantity=32
+	local counter NAME login list_id
 
-	case "$USECASE" in
+	case "$usecase" in
 		existing_tickets)
 			logprio="alert"
 
-			LIST_ID="$( _sanitizer run "$PROFILE_ID" newlines2spaces )"
-			for LOGIN in $LIST_ID; do {					# count ID's + get PROFILE_NAME
-				COUNTER=$(( ${COUNTER:-0} + 1 ))
+			list_id="$( _sanitizer run "$PROFILE_ID" newlines2spaces )"
+			for login in $list_id; do {					# count ID's + get PROFILE_NAME
+				counter=$(( ${counter:-0} + 1 ))
 				[ -z "$NAME" ] && {
-					eval $( _db user login show $LOGIN "PROFILE_ID" )
+					eval $( _db user login show $login "PROFILE_ID" )
 					eval $( _db user profile show $PROFILE_ID "NAME" )
 				}
 			} done
 
-			TICKET_QUANTITY="$COUNTER"
+			ticket_quantity="$counter"
 		;;
 		autogenerate_tickets)
 			eval $( _db user profile show $PROFILE_ID "NAME" )
 
-			ID="$( _db user login query profile_id "$PROFILE_ID" last )"
-			eval $( _db user login show "$ID" "DEVICE_QUANTITY FUZZY" )
+			id="$( _db user login query profile_id "$PROFILE_ID" last )"
+			eval $( _db user login show "$id" "DEVICE_QUANTITY FUZZY" )
 
 			case "$DEVICE_QUANTITY" in		# fixme! safe defaults per profile
 				'-'*)
@@ -1203,45 +1204,45 @@ _db_autocreate_tickets_and_send_mail()
 				;;
 			esac
 
-			_stopwatch start Generating_${TICKET_QUANTITY}_Tickets
-			while [ ${COUNTER:=0} -ne $TICKET_QUANTITY ]; do {
-				COUNTER=$(( COUNTER + 1 ))
-				_db user login add "$PROFILE_ID" "" "" "" "$DEVICE_QUANTITY" "$UNIXTIME" "$FUZZY"
+			_stopwatch start Generating_${ticket_quantity}_Tickets
+			while [ ${counter:=0} -ne $ticket_quantity ]; do {
+				counter=$(( counter + 1 ))
+				_db user login add "$PROFILE_ID" "" "" "" "$DEVICE_QUANTITY" "$unixtime" "$FUZZY"
 			} done
-			_stopwatch stop "Generating_${TICKET_QUANTITY}_Tickets" quiet "${TICKET_QUANTITY}" "tickets"
+			_stopwatch stop "Generating_${ticket_quantity}_Tickets" quiet "${ticket_quantity}" "tickets"
 
-			_db count_unused_logins "$ID" add "$COUNTER"
-			_db user login index_gen last $TICKET_QUANTITY
+			_db count_unused_logins "$id" add "$counter"
+			_db user login index_gen last $ticket_quantity
 			_db backup "tickets_autogenerated"
 
-			LIST_ID="$( _db user login list last $TICKET_QUANTITY )"	
-			COUNTER="$TICKET_QUANTITY"
+			list_id="$( _db user login list last $ticket_quantity )"	
+			counter="$ticket_quantity"
 		;;
 	esac
 
-	local PRE="/tmp/tickets_autocreated_$$"
-	local FILE_MAIL="$PRE.mail.txt"
+	local pre="/tmp/tickets_autocreated_$$"
+	local file_mail="$pre.mail.txt"
 
-	local LOCATION_NAME="$( _weblogin metadata_locationname | sed 's#\\&acute;##' )"	# fixme! profile B01/K80
-	local FROM_REAL="$( _i18n get "$LANG" wifi_system ) $LOCATION_NAME $( uci get mail.@smtp[0].name )"
-	local FROM_MAIL="$( uci get mail.@smtp[0].mail )"
-	local RECIPIENT_REAL="$( _i18n get "$LANG" administration ) $LOCATION_NAME"
-	local RECIPIENT_MAIL="$( uci get system.@admin[0].mail )"
+	local location_name="$( _weblogin metadata_locationname | sed 's#\\&acute;##' )"	# fixme! profile B01/K80
+	local from_real="$( _i18n get "$LANG" wifi_system ) $location_name $( uci get mail.@smtp[0].name )"
+	local from_mail="$( uci get mail.@smtp[0].mail )"
+	local recipient_real="$( _i18n get "$LANG" administration ) $location_name"
+	local recipient_mail="$( uci get system.@admin[0].mail )"
 
 	_log it $funcname daemon $logprio \
-		"tickettype: $TICKET_QUANTITY x $NAME" \
-		"[OK] Neue Tickets wurden automatisch generiert: $TICKET_QUANTITY x $NAME ($( _log append_info ))"
+		"tickettype: $ticket_quantity x $NAME" \
+		"[OK] Neue Tickets wurden automatisch generiert: $ticket_quantity x $NAME ($( _log append_info ))"
 
-	local FILE_OVERVIEW="/tmp/$( _pdf filename "overview"		"$TICKET_QUANTITY" "$NAME" )"
-	local FILE_LABELS="/tmp/$(   _pdf filename "labels"		"$TICKET_QUANTITY" "$NAME" )"
-	local FILE_LABELS2="/tmp/$(  _pdf filename "labels_overview"	"$TICKET_QUANTITY" "$NAME" )"
-	local FILE_CSV="$PRE.csv"
-	local FILE ID
-	local UNIXTIME="$( _system date unixtime )"
+	local file_overview="/tmp/$( _pdf filename "overview"		"$ticket_quantity" "$NAME" )"
+	local file_labels="/tmp/$(   _pdf filename "labels"		"$ticket_quantity" "$NAME" )"
+	local file_labels2="/tmp/$(  _pdf filename "labels_overview"	"$ticket_quantity" "$NAME" )"
+	local file_csv="$pre.csv"
+	local file id
+	local unixtime="$( _system date unixtime )"
 
-	_pdf output a4digest		"$LIST_ID" >$FILE_OVERVIEW
-	_pdf output a4marker		"$LIST_ID" >$FILE_LABELS
-	_pdf output a4marker_digest	"$LIST_ID" >$FILE_LABELS2
+	_pdf output a4digest		"$list_id" >$file_overview
+	_pdf output a4marker		"$list_id" >$file_labels
+	_pdf output a4marker_digest	"$list_id" >$file_labels2
 
 	# on router:
 	# scp -P 222 "$( _ssh key_public_fingerprint_get keyfilename ).pub" bastian@bwireless.mooo.com:.ssh/authorized_keys.$CONFIG_PROFILE.$HOSTNAME
@@ -1255,19 +1256,19 @@ _db_autocreate_tickets_and_send_mail()
 #	} done
 
 	# FIXME! (allow more than 1 page)
-	[ ${COUNTER:-0} -gt 32 ] && COUNTER=32
+	[ ${counter:-0} -gt 32 ] && counter=32
 
-	_weblogin ticket_mail_text "$NAME" >$FILE_MAIL
-	echo "$( _i18n get "$LANG" wifi_system ) ($( _i18n get "$LANG" overall filename ): $COUNTER) $( _i18n get "$LANG" in_an_overview )" >$FILE_OVERVIEW.desc
-	echo "$( _i18n get "$LANG" wifi_system ) ($( _i18n get "$LANG" overall filename ): $COUNTER) $( _i18n get "$LANG" for_standard_labels )" >$FILE_LABELS.desc
-	echo "$( _i18n get "$LANG" protocol )/$( _i18n get "$LANG" overview filename ) $( _i18n get "$LANG" for_standard_labels )" >$FILE_LABELS2.desc
+	_weblogin ticket_mail_text "$NAME" >$file_mail
+	echo "$( _i18n get "$LANG" wifi_system ) ($( _i18n get "$LANG" overall filename ): $counter) $( _i18n get "$LANG" in_an_overview )" >$file_overview.desc
+	echo "$( _i18n get "$LANG" wifi_system ) ($( _i18n get "$LANG" overall filename ): $counter) $( _i18n get "$LANG" for_standard_labels )" >$file_labels.desc
+	echo "$( _i18n get "$LANG" protocol )/$( _i18n get "$LANG" overview filename ) $( _i18n get "$LANG" for_standard_labels )" >$file_labels2.desc
 
-	for RECIPIENT_MAIL in $( _db list_mail_recipients ); do {
-		_mail send "$FROM_REAL" "$FROM_MAIL" "$RECIPIENT_REAL" "$RECIPIENT_MAIL" "$FILE_MAIL" "" "" "" "$FILE_OVERVIEW $FILE_LABELS $FILE_LABELS2"
+	for recipient_mail in $( _db list_mail_recipients ); do {
+		_mail send "$from_real" "$from_mail" "$recipient_real" "$recipient_mail" "$file_mail" "" "" "" "$file_overview $file_labels $file_labels2"
 	} done
 
-	for FILE in $FILE_MAIL $FILE_OVERVIEW $FILE_OVERVIEW.desc $FILE_LABELS $FILE_LABELS.desc $FILE_LABELS2 $FILE_LABELS.desc $FILE_CSV; do {
-		[ -e "$FILE" ] && rm "$FILE"
+	for file in $file_mail $file_overview $file_overview.desc $file_labels $file_labels.desc $file_labels2 $file_labels.desc $file_csv; do {
+		[ -e "$file" ] && rm "$file"
 	} done
 }
 
@@ -1282,11 +1283,11 @@ _db_statistics_send_mail()
 	local temp="/tmp/$funcname.temp"
 	local list_recipients
 
-	local FROM_REAL="$( _i18n get "$LANG" wifi_system ) $LOCATION_NAME $( uci get mail.@smtp[0].name )"
-	local FROM_MAIL="$( uci get mail.@smtp[0].mail )"
-	local RECIPIENT_REAL="$( _i18n get "$LANG" administration ) $LOCATION_NAME"
-	local RECIPIENT_MAIL="$( uci get system.@admin[0].mail )"
-	local FILE_MAIL="/tmp/$funcname.$$"
+	local from_real="$( _i18n get "$LANG" wifi_system ) $LOCATION_NAME $( uci get mail.@smtp[0].name )"
+	local from_mail="$( uci get mail.@smtp[0].mail )"
+	local recipient_real="$( _i18n get "$LANG" administration ) $LOCATION_NAME"
+	local recipient_mail="$( uci get system.@admin[0].mail )"
+	local file_mail="/tmp/$funcname.$$"
 
 	daily_out()
 	{
@@ -1305,32 +1306,33 @@ _db_statistics_send_mail()
 			list_recipients="$( _db list_mail_recipients admin ) $( _db list_mail_recipients admin kalua )"
 
 			daily_out 7 >"$temp"
-			/usr/sbin/cron.db_generate_statistics 'weekly' '-7' 'short2' "$temp" >"$FILE_MAIL"
+			/usr/sbin/cron.db_generate_statistics 'weekly' '-7' 'short2' "$temp" >"$file_mail"
 			rm "$temp"
 		;;
 		monthly_report)
 			list_recipients="$( _db list_mail_recipients admin ) $( _db list_mail_recipients admin kalua )"
 
 			daily_out 31 >"$temp"
-			/usr/sbin/cron.db_generate_statistics 'monthly' '-31' 'short2' "$temp" >"$FILE_MAIL"
+			/usr/sbin/cron.db_generate_statistics 'monthly' '-31' 'short2' "$temp" >"$file_mail"
 			rm "$temp"
 		;;
 		*)
 			list_recipients="$( _db list_mail_recipients admin )"
 
-			/usr/sbin/cron.db_generate_statistics "$mode" "$time" >"$FILE_MAIL"
+			/usr/sbin/cron.db_generate_statistics "$mode" "$time" >"$file_mail"
 		;;
 	esac
 
-	for RECIPIENT_MAIL in $( _list uniq "$list_recipients" ); do {
-		_mail send "$FROM_REAL" "$FROM_MAIL" "$RECIPIENT_REAL" "$RECIPIENT_MAIL" "$FILE_MAIL"
+	for recipient_mail in $( _list uniq "$list_recipients" ); do {
+		_mail send "$from_real" "$from_mail" "$recipient_real" "$recipient_mail" "$file_mail"
 	} done
 
-	rm "$FILE_MAIL" '/tmp/CRON_OVERLOAD'
+	rm "$file_mail" '/tmp/CRON_OVERLOAD'
 }
 
 _db_import()
 {
+	local username
 	local funcname="db_import"
 	local file="$1"			# .csv with: "lastname","firstname" / codepage 8859-15
 	local profile_id="${2:-1}"
@@ -1541,6 +1543,7 @@ _db_list_mail_recipients()
 
 _db_report()
 {
+	local authtype
 	local funcname='db_report'
 	local object="$1"	# string: device|login
 	local username="$2"	# or 'mac' of object = device / or 'hash' of username+password -> _db_hash()

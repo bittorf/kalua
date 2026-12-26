@@ -172,29 +172,29 @@ interpret_neigh()
 
 func_interpret_neigh()		# NEIGH="~ 909 : 10.63.156.193 : 10.63.144.193 : COST : 0.360 : 0.372 : 7.439 : 2 : 12 : 5.5"
 {
-	local CONSTRUCT="$2"
-	local ELEMENT="$1"
+	local construct="$2"
+	local element="$1"
 
 #	log "interpret_neigh: conctruct: '$CONSTRUCT' element: '$ELEMENT'"
 
-	case $ELEMENT in
+	case $element in
 		nneigh)
-			echo $CONSTRUCT | cut -d: -f1 | cut -b2-
+			echo $construct | cut -d: -f1 | cut -b2-
 		;;
 		ncost)
-			echo $CONSTRUCT | cut -d: -f7
+			echo $construct | cut -d: -f7
 		;;
 		ndev)
-			echo $CONSTRUCT | cut -b1
+			echo $construct | cut -b1
 		;;
 		tx_rate)
-			echo $CONSTRUCT | cut -d: -f9
+			echo $construct | cut -d: -f9
 		;;
 		tx_throughput)
-			echo $CONSTRUCT | cut -d: -f10
+			echo $construct | cut -d: -f10
 		;;
 		tx_both)
-			echo "$( echo $CONSTRUCT | cut -d: -f9 )/$( echo $CONSTRUCT | cut -d: -f10 )mbit"
+			echo "$( echo $construct | cut -d: -f9 )/$( echo $construct | cut -d: -f10 )mbit"
 		;;
 	esac
 }
@@ -215,12 +215,12 @@ func_nodenumber2hostname()	# 982 = "E1-116-AP"
 func_hostname_short ()		# E3-323-MESH = E3-323 ... E1-116-AP = E1-116
 {
 	local HOSTNAME="$1"
-	local OUT
+	local out
 
-	OUT="$( echo $HOSTNAME | sed -n 's/^\(.*-.*\)-.*/\1/p' )"
-	[ -z "$OUT" ] && OUT="$HOSTNAME"
+	out="$( echo $HOSTNAME | sed -n 's/^\(.*-.*\)-.*/\1/p' )"
+	[ -z "$out" ] && out="$HOSTNAME"
 
-	echo "$OUT"
+	echo "$out"
 }
 
 func_node_is_wired_with_node_in_ap_mode ()
@@ -376,12 +376,12 @@ for FILE in $FILELIST; do {		# preselect interesting nodes (e.g. only adhoc)
 				"nexthop": "${GWNODE:-0}",
 				"speed_download": "${SENS:-0}",
 				"clients": {
-					"wifi_2ghz": ${r4:-0},
+					"wifi_2ghz": ${R4:-0},
 					"wifi_5ghz": 0,
-					"wifi_total": ${r4:-0},
-					"ethernet": ${r5:-0},
+					"wifi_total": ${R4:-0},
+					"ethernet": ${R5:-0},
 					"bluetooth": 0,
-					"total": $(( ${r4:-0} + ${r5:-0} ))
+					"total": $(( ${R4:-0} + ${R5:-0} ))
 				}
 			}
 EOF
@@ -499,6 +499,7 @@ for FILE in NULL FOO; do {
 
 ip2id()
 {
+	local line
 	local ip="$1"
 	local file='map.temp.ip2id'
 
@@ -603,21 +604,21 @@ for FILE in $FILELIST; do {		# describe all connections, which are not used for 
 			FIRST_LINK='true'
 		fi
 
-		link_carrier="$(   interpret_neigh 'link_carrier'   "$LINE" )"
-		link_frequency="$( interpret_neigh 'link_frequency' "$LINE" )"
-		link_chanbw="$(    interpret_neigh 'link_chanbw'    "$LINE" )"
+		LINK_CARRIER="$(   interpret_neigh 'link_carrier'   "$LINE" )"
+		LINK_FREQUENCY="$( interpret_neigh 'link_frequency' "$LINE" )"
+		LINK_CHANBW="$(    interpret_neigh 'link_chanbw'    "$LINE" )"
 
-		[ "$link_carrier" = 'wireless' ] && {
+		[ "$LINK_CARRIER" = 'wireless' ] && {
 			[ $COST -gt 3000 ] && {
 #				log "$(pwd)/$FILE - weak - '$LINE'"
-				link_carrier='wireless_weak'
+				LINK_CARRIER='wireless_weak'
 			}
 		}
 
-		if [ "$link_frequency" = '0' -o -z "$link_frequency" ]; then
-			comma=
+		if [ "$LINK_FREQUENCY" = '0' -o -z "$LINK_FREQUENCY" ]; then
+			COMMA=
 		else
-			comma=','
+			COMMA=','
 		fi
 
 		cat <<EOF
@@ -626,13 +627,13 @@ for FILE in $FILELIST; do {		# describe all connections, which are not used for 
 			"target": "$ID_REMOTE",
 			"cost": $NCOST,
 			"properties": {
-				"type": "$link_carrier",
-				"carrier": "$link_carrier"${comma}
+				"type": "$LINK_CARRIER",
+				"carrier": "$LINK_CARRIER"${COMMA}
 EOF
-		[ -n "$comma" ] && {
+		[ -n "$COMMA" ] && {
 			cat <<EOF
-				"frequency": "$link_frequency",
-				"chanbw": "$link_chanbw"
+				"frequency": "$LINK_FREQUENCY",
+				"chanbw": "$LINK_CHANBW"
 EOF
 		}
 

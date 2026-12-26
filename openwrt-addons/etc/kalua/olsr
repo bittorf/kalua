@@ -837,25 +837,25 @@ _olsr_remoteip2metric()
 _olsr_daemon()
 {
 	local funcname="olsr_daemon"
-	local ACTION="$1"
-	local REASON="${2:-no_reason_given}"
-	local LOGPRIO='alert'
-	local LIST ip
+	local action="$1"
+	local reason="${2:-no_reason_given}"
+	local logprio='alert'
+	local list ip
 
-	case "$REASON" in
+	case "$reason" in
 		'batman_active_now'|'becoming hna-master'*|*'hna4-slave'*|*'hotplug: ifup.wan.'*|'new interface'*)
-			LOGPRIO='info'
+			logprio='info'
 		;;
 		'olsr_uptime'*)
-			[ -n "$LOWMEM" ] && LOGPRIO='info'
+			[ -n "$LOWMEM" ] && logprio='info'
 		;;
 	esac
 
-	case "$ACTION" in
+	case "$action" in
 		start|stop|restart)
 			_olsr uptime mark_restart
 
-			case "$ACTION" in
+			case "$action" in
 				stop)
 					# is generated via olsr_version() which is called from build_tables()
 					# without this file we refuse to be an OLSR-master for slaves
@@ -869,11 +869,11 @@ _olsr_daemon()
 				;;
 				start|restart)
 					mkdir -p '/tmp/OLSR'
-					echo >>'/tmp/OLSR/restart_reasons' "$( date ): $REASON"
+					echo >>'/tmp/OLSR/restart_reasons' "$( date ): $reason"
 
-					[ "$ACTION" = "start" ] && {
+					[ "$action" = "start" ] && {
 						pidof olsrd >/dev/null && {
-							ACTION='restart'
+							action='restart'
 						}
 					}
 
@@ -885,24 +885,24 @@ _olsr_daemon()
 				;;
 			esac
 
-			if [ "$ACTION" = 'restart' ]; then
-				LIST='stop start'
+			if [ "$action" = 'restart' ]; then
+				list='stop start'
 			else
-				LIST="$ACTION"
+				list="$action"
 			fi
 
-			for ACTION in $LIST; do {
-				_log it $funcname daemon $LOGPRIO "$ACTION: $REASON"
+			for action in $list; do {
+				_log it $funcname daemon $logprio "$action: $reason"
 
 				if [ -e '/etc/init.d/olsrd' ]; then
-					. /etc/rc.common /etc/init.d/olsrd $ACTION
+					. /etc/rc.common /etc/init.d/olsrd $action
 				else
 					# on vpn-server:
 					# ln -s /root/olsrd1/olsrd-0.6.7/olsrd /usr/sbin/olsrd
 					local olsrd_bin='/usr/sbin/olsrd'
 					local olsrd_config='/etc/olsrd.conf'
 
-					case "$ACTION" in
+					case "$action" in
 						stop)
 							killall olsrd
 						;;
@@ -912,7 +912,7 @@ _olsr_daemon()
 					esac
 				fi
 
-				case "$ACTION" in
+				case "$action" in
 					stop)
 						sleep 3
 						pidof olsrd >/dev/null && {
@@ -984,29 +984,29 @@ _olsr_uptime()			# in seconds
 	local option="$1"	# string: "is_short", "mark_restart", "restarts_get", "restart_time" or <empty> = get
 	local funcname='olsr_uptime'
 
-	local FILE_RESTART_TIME="/tmp/STATS_OLSR_RESTART_LAST"
-	local FILE_RESTARTS="/tmp/STATS_OLSR_RESTARTS"
-	local TIME_LAST_START TIME_NOW DIFF
-	local I=
+	local file_restart_time="/tmp/STATS_OLSR_RESTART_LAST"
+	local file_restarts="/tmp/STATS_OLSR_RESTARTS"
+	local time_last_start time_now diff
+	local i=
 
-	TIME_NOW="$( _system uptime sec )"
+	time_now="$( _system uptime sec )"
 
-	if [ -e "$FILE_RESTART_TIME" ]; then
-		read -r TIME_LAST_START <"$FILE_RESTART_TIME"
+	if [ -e "$file_restart_time" ]; then
+		read -r time_last_start <"$file_restart_time"
 	else
-		echo "$TIME_NOW" >"$FILE_RESTART_TIME"
-		TIME_LAST_START="$TIME_NOW"
+		echo "$time_now" >"$file_restart_time"
+		time_last_start="$time_now"
 	fi
 
-	DIFF=$(( TIME_NOW - ${TIME_LAST_START:-0} ))
+	diff=$(( time_now - ${time_last_start:-0} ))
 
 	case "$option" in
 		'is_short')
-			if [ $DIFF -lt 90 ]; then
-				_log it $funcname daemon info "$option: yes = $DIFF sec"
+			if [ $diff -lt 90 ]; then
+				_log it $funcname daemon info "$option: yes = $diff sec"
 
 				pidof olsrd >/dev/null || {
-					[ $TIME_NOW -gt 600 ] && {
+					[ $time_now -gt 600 ] && {
 						_olsr daemon restart "$funcname() no running daemon"
 					}
 				}
@@ -1016,36 +1016,36 @@ _olsr_uptime()			# in seconds
 			fi
 		;;
 		'mark_restart')
-			echo "$TIME_NOW" >"$FILE_RESTART_TIME"
+			echo "$time_now" >"$file_restart_time"
 
-			read -r I 2>/dev/null <"$FILE_RESTARTS"
-			echo $(( ${I:-0} + 1 )) >"$FILE_RESTARTS"
+			read -r i 2>/dev/null <"$file_restarts"
+			echo $(( ${i:-0} + 1 )) >"$file_restarts"
 		;;
 		'restarts_get')
-			if [ -e "$FILE_RESTARTS" ]; then
-				read -r I 2>/dev/null <"$FILE_RESTARTS"
+			if [ -e "$file_restarts" ]; then
+				read -r i 2>/dev/null <"$file_restarts"
 
-				if isnumber "$I" ; then
-					[ $I -gt 300 -a $OPENWRT_REV -gt 0 ] && {
-						_log it $funcname daemon alert "busybox bug: restarts_get: $I"
-						I=0
+				if isnumber "$i" ; then
+					[ $i -gt 300 -a $OPENWRT_REV -gt 0 ] && {
+						_log it $funcname daemon alert "busybox bug: restarts_get: $i"
+						i=0
 					}
 				else
-					_log it $funcname daemon alert "not a number: I: '$I' from '$FILE_RESTARTS'"
-					I=0
+					_log it $funcname daemon alert "not a number: I: '$i' from '$file_restarts'"
+					i=0
 				fi
 			else
-				I=0
+				i=0
 			fi
 
-			echo ${I:-0}
+			echo ${i:-0}
 		;;
 		'restart_time')
-			DIFF=$(( TIME_NOW - ${TIME_LAST_START:-0} ))
-			echo "$(( $( _system date unixtime ) - DIFF ))"
+			diff=$(( time_now - ${time_last_start:-0} ))
+			echo "$(( $( _system date unixtime ) - diff ))"
 		;;
 		'get'|*)
-			printf '%s' "$DIFF"
+			printf '%s' "$diff"
 		;;
 	esac
 }
@@ -1062,6 +1062,7 @@ _olsr_gateways_get()		# OUT: list with each HNA4-0.0.0.0/0-announcing IP line by
 
 _olsr_neigh_random_get()
 {
+	local line
 	local funcname='olsr_neigh_random_get'
 	local file='/tmp/OLSR/LINKS.sh'
 	local LOCAL REMOTE LQ NLQ COST COUNT random
@@ -1118,18 +1119,18 @@ _olsr_best_inetoffer()
 
 _olsr_node_evalable ()
 {
-	local NODE="$1"
-	local FILE="/tmp/OLSR/ALL"		# use ROUTES
+	local node="$1"
+	local file="/tmp/OLSR/ALL"		# use ROUTES
 
-	sed -e '/./{H;$!d;}' -e "x;/^Table: Routes/!d;" $FILE |
-	 grep ^"${NODE}/32" |
+	sed -e '/./{H;$!d;}' -e "x;/^Table: Routes/!d;" $file |
+	 grep ^"${node}/32" |
 	  sed -n 's/^[0-9\.]*\/32[^0-9]*\([0-9\.]*\)[^0-9]*\([0-9]*\)[^0-9]*\([0-9\.]*\).*/GATEWAY=\1\nMETRIC=\2\nCOST=\3/p'
 }
 
 _olsr_neigh_check_for_nonwifi ()
 {
-	local FUNC="olsr_check_if_any_nonwifi_neigh"
-	local FILE="/tmp/OLSR/LINKS.sh"
+	local func="olsr_check_if_any_nonwifi_neigh"
+	local file="/tmp/OLSR/LINKS.sh"
 
 	while read -r LINE; do {
 		eval $LINE
@@ -1137,33 +1138,33 @@ _olsr_neigh_check_for_nonwifi ()
 		DEVTYPE="$( _net dev_type $( _net ip2dev "$LOCAL" ) )"
 		[ -n "$DEVTYPE" ] && {
 			[ "$DEVTYPE" != "wifi" ] && {
-				_log it $FUNC daemon debug "found nonwifi neigh: '$REMOTE'"
+				_log it $func daemon debug "found nonwifi neigh: '$REMOTE'"
 				return 0
 			}
 		}
-	} done <"$FILE"
+	} done <"$file"
 
-	_log it $FUNC daemon debug "found only wifi neighbours"
+	_log it $func daemon debug "found only wifi neighbours"
 	return 1
 }
 
 _olsr_neigh_check_for_wifi ()
 {
-	local FUNC="olsr_check_for_wifi_neigh"
-	local FILE="/tmp/OLSR/LINKS.sh"
+	local func="olsr_check_for_wifi_neigh"
+	local file="/tmp/OLSR/LINKS.sh"
 
 	while read -r LINE; do {
 		eval $LINE
 
 		DEVTYPE="$( _net dev_type $(_net ip2dev "$LOCAL" ) )"
 		[ "$DEVTYPE" = "wifi" ] && {
-			_log it $FUNC daemon debug "found wifi neigh: '$REMOTE'"
+			_log it $func daemon debug "found wifi neigh: '$REMOTE'"
 			return 0
 		}
 
-	} done <"$FILE"
+	} done <"$file"
 
-	_log it $FUNC daemon debug "found only non-wifi neighbours"
+	_log it $func daemon debug "found only non-wifi neighbours"
 	return 1
 }
 
@@ -1206,8 +1207,8 @@ _olsr_neigh_nlq()
 
 _olsr_neigh_nlq_best_wifi ()
 {
-	local FILE="/tmp/OLSR/LINKS.sh"
-	local NLQ_MAX=
+	local file="/tmp/OLSR/LINKS.sh"
+	local nlq_max=
 
 	while read -r LINE; do {
 		eval $LINE
@@ -1216,23 +1217,23 @@ _olsr_neigh_nlq_best_wifi ()
 		[ "$DEVTYPE" = "wifi" ] && {
 			NLQ="$( echo ${NLQ:=0.000} | sed -ne 's/\.//' -e 's/^[0]*\([0-9]*\)/\1/p' )"		# 0.056 -> 56
 
-			[ ${NLQ_MAX:=0} -lt ${NLQ:=0} ] && {
-				NLQ_MAX="$NLQ"					# theoretical best value is 1.000 -> '1000'
+			[ ${nlq_max:=0} -lt ${NLQ:=0} ] && {
+				nlq_max="$NLQ"					# theoretical best value is 1.000 -> '1000'
 				echo $REMOTE >/tmp/WIFI_OPTIMIZE_NEIGH		# for RRD-tool
 			}
 		}
 
-	} done <"$FILE"
+	} done <"$file"
 
-	[ -z "$NLQ_MAX" ] && return 1
+	[ -z "$nlq_max" ] && return 1
 
-	echo $NLQ_MAX
+	echo $nlq_max
 }
 
 _olsr_neigh_check_for_good_non_tunnel ()
 {
-	local FUNC="olsr_check_for_good_non_tunnel_neigh"
-	local FILE="/tmp/OLSR/LINKS.sh"
+	local func="olsr_check_for_good_non_tunnel_neigh"
+	local file="/tmp/OLSR/LINKS.sh"
 #	local BORDER=10		# maximum suitable COST
 
 	while read -r LINE; do {
@@ -1242,16 +1243,16 @@ _olsr_neigh_check_for_good_non_tunnel ()
 			[ "$DEVTYPE" != "tunnel" ] && {
 				[ -n "$COST" ] && {
 					[ ${COST%[\.]*} -lt 10 ] && {
-						_log it $FUNC daemon debug "found suitable neigh: '$LINE'"
+						_log it $func daemon debug "found suitable neigh: '$LINE'"
 						return 0
 					}
 				}
 			}
 		}
 
-	} done <"$FILE"
+	} done <"$file"
 
-	_log it $FUNC daemon debug "found nothing suitable"
+	_log it $func daemon debug "found nothing suitable"
 	return 1
 }
 
@@ -1327,17 +1328,18 @@ _olsr_restarts_are_suspicious_often()
 
 _olsr_check_plausi()				# test 1/7: is each non-infinite neighbour in routing-table? + at least 1 non-infinite?
 {						# test 2/7: each local/remote-pair has only one neighbor/link entry?
-	local FUNC="olsr_plausi_check"		# test 3/7: are minimum-cost neighbours linklocal? + metric seems believeable (<100)
-	local LINE				# test 4/7: each node in mesh has only 1 route?
-	local LASTLINE				# test 5/7: are wired neighbours LQ/NLQ nearly synchronous?
-	local FILE="/tmp/OLSR/LINKS.sh"		# test 6/7: ping to inet-gateway works?
+	local file_rt
+	local func="olsr_plausi_check"		# test 3/7: are minimum-cost neighbours linklocal? + metric seems believeable (<100)
+	local line_data				# test 4/7: each node in mesh has only 1 route?
+	local lastline				# test 5/7: are wired neighbours LQ/NLQ nearly synchronous?
+	local file="/tmp/OLSR/LINKS.sh"		# test 6/7: ping to inet-gateway works?
 	local option="$1"			# test 7/7: strong change to more worse values of wireless neighs
 	# option = force|deep			# test 0/7: olsr-plaintext plugin works? + too much restarts? + default route exists?
 						# idea: '10.63.176.193 ~~0~~ 10.63.62.1     LQ/NLQ/COST: 0.000 / 0.000 / ~      MAC+DNS: ??:??:??:??:??:?? 'unknown'
 						# idea:
 	[ "$option" = "force" ] || {
 		_olsr uptime is_short && {
-			_log it $FUNC daemon info "no check - olsr_uptime seems pretty low"
+			_log it $func daemon info "no check - olsr_uptime seems pretty low"
 			return 0
 		}
 	}
@@ -1346,12 +1348,12 @@ _olsr_check_plausi()				# test 1/7: is each non-infinite neighbour in routing-ta
 
 	_olsr restarts_are_suspicious_often && _system crashreboot 'olsr_restart2much'
 
-	[ -z "$FILE" ] && {
-		_log it $FUNC daemon crit "[ERR] olsr-plaintext plugin has no output!"
+	[ -z "$file" ] && {
+		_log it $func daemon crit "[ERR] olsr-plaintext plugin has no output!"
 		return 1
 	}			# fixme! count lines of file?
 
-	_log it $FUNC daemon debug "[OK] (olsr-plaintext plugin outputs something)"
+	_log it $func daemon debug "[OK] (olsr-plaintext plugin outputs something)"
 
 	case "$CONFIG_PROFILE" in
 		hotello-K80*)
@@ -1370,12 +1372,12 @@ _olsr_check_plausi()				# test 1/7: is each non-infinite neighbour in routing-ta
 	esac
 
 	[ -n "$forced_hash" ] && {
-		case "$( cut -d';' -f5 "$FILE" | md5sum )" in		# hash over costs
+		case "$( cut -d';' -f5 "$file" | md5sum )" in		# hash over costs
 			"$forced_hash"*)
-				_log it $FUNC daemon info "[OK] neighbour hash: $forced_hash"
+				_log it $func daemon info "[OK] neighbour hash: $forced_hash"
 			;;
 			*)
-				_log it $FUNC daemon alert "[ERR] surprising neighbour hash - rebooting"
+				_log it $func daemon alert "[ERR] surprising neighbour hash - rebooting"
 				_system crashreboot 'wrong_neighhash'
 			;;
 		esac
@@ -1387,7 +1389,7 @@ _olsr_check_plausi()				# test 1/7: is each non-infinite neighbour in routing-ta
 	}
 
 	has_default_route || {
-		_log it $FUNC daemon crit "no default route - olsr error?"	# we have seen AP-routers, which do not send out olsr-packets over lan
+		_log it $func daemon crit "no default route - olsr error?"	# we have seen AP-routers, which do not send out olsr-packets over lan
 		return 1
 	}
 
@@ -1397,7 +1399,7 @@ _olsr_check_plausi()				# test 1/7: is each non-infinite neighbour in routing-ta
 	}
 
 	local COUNT=0
-	local LOCAL REMOTE LQ NLQ COST METRIC DEVTYPE LINES1 LINES2
+	local LOCAL REMOTE LQ NLQ COST metric devtype_cur lines1 lines2
 
 	ip_is_in_routing_table()		# fixme! 'ip route list exact 1.2.3.4/32' does not work ATM in busybox's ip-applet
 	{
@@ -1415,39 +1417,39 @@ _olsr_check_plausi()				# test 1/7: is each non-infinite neighbour in routing-ta
 		return 1
 	}
 
-	local COUNT_NEIGHBORS_NON_INFINITE_COSTS=0
+	local count_neighbors_non_infinite_costs=0
 	local mac good='true'
 
-	while read -r LINE; do {
-		eval -- $LINE
+	while read -r line_data; do {
+		eval -- $line_data
 
 		mac="$( _net ip2mac "$REMOTE" lazy )" && {
 			_netfilter set_arp permanent "$mac" "$REMOTE"
 		}
 
 		[ -e "/tmp/OLSR/isneigh_$REMOTE" ] || {
-			_log it $FUNC daemon info "detected yet unknown neigh $REMOTE"
+			_log it $func daemon info "detected yet unknown neigh $REMOTE"
 		}
 
 		[ -n "$COST" ] && {
 			[ "$COST" = "INFINITE" ] || {		# fixme! workaround for wrong neighs_evalable() abstraction
 
-				COUNT_NEIGHBORS_NON_INFINITE_COSTS=$(( COUNT_NEIGHBORS_NON_INFINITE_COSTS + 1 ))
+				count_neighbors_non_infinite_costs=$(( count_neighbors_non_infinite_costs + 1 ))
 
 				ip_is_in_routing_table $REMOTE || {
-					_log it $FUNC daemon crit "[ERR] is each non-infinite neighbour in routing-table? '$REMOTE' (COST:'$COST') is not!"
+					_log it $func daemon crit "[ERR] is each non-infinite neighbour in routing-table? '$REMOTE' (COST:'$COST') is not!"
 					good='false'
 					break
 				}
 			}
 		}
-	} done <"$FILE"
+	} done <"$file"
 
 	if [ "$good" = 'false' ]; then
-		rm "$FILE"
+		rm "$file"
 		return 1
 	else
-		_log it $FUNC daemon debug "[OK] (is each non-infinite neighbour in routing-table?) COUNT: $COUNT"
+		_log it $func daemon debug "[OK] (is each non-infinite neighbour in routing-table?) COUNT: $COUNT"
 	fi
 
 	did_we_ever_had_a_neighbour()
@@ -1456,26 +1458,26 @@ _olsr_check_plausi()				# test 1/7: is each non-infinite neighbour in routing-ta
 	}
 
 	did_we_ever_had_a_neighbour || {
-		COUNT_NEIGHBORS_NON_INFINITE_COSTS="really_alone"
+		count_neighbors_non_infinite_costs="really_alone"
 	}
 
-	if [ $COUNT_NEIGHBORS_NON_INFINITE_COSTS -eq 0 ]; then
-		_log it $FUNC daemon crit "[ERR] seeing $COUNT_NEIGHBORS_NON_INFINITE_COSTS neighs which are non-infinite"
+	if [ $count_neighbors_non_infinite_costs -eq 0 ]; then
+		_log it $func daemon crit "[ERR] seeing $count_neighbors_non_infinite_costs neighs which are non-infinite"
 		return 1
 	else
-		_log it $FUNC daemon debug "[OK] seeing at least 1 neigh which is non-infinite (overall: $COUNT_NEIGHBORS_NON_INFINITE_COSTS)"
+		_log it $func daemon debug "[OK] seeing at least 1 neigh which is non-infinite (overall: $count_neighbors_non_infinite_costs)"
 	fi
 
 
 
 	# are wired neighbours LQ/NLQ nearly synchronous?
 
-	while read -r LINE; do {
-		eval $LINE
+	while read -r line_data; do {
+		eval $line_data
 
-		DEVTYPE="$( _net dev_type $( _net ip2dev "$LOCAL" ) )"
+		devtype_cur="$( _net dev_type $( _net ip2dev "$LOCAL" ) )"
 
-		[ "$DEVTYPE" = "wire" ] && {
+		[ "$devtype_cur" = "wire" ] && {
 
 			[ "$COST" = "INFINITE" ] && continue
 
@@ -1484,7 +1486,7 @@ _olsr_check_plausi()				# test 1/7: is each non-infinite neighbour in routing-ta
 
 			case "${LQ:=0}-${NLQ:=0}" in
 				"1000-"|"0000-"|"1000-0000"|"0000-1000")
-					_log it $FUNC daemon crit "[ERR] are wired neighbours LQ/NLQ nearly synchronous? no! REMOTE/LQ/NLQ = '$REMOTE'/'$LQ'/'$NLQ'"
+					_log it $func daemon crit "[ERR] are wired neighbours LQ/NLQ nearly synchronous? no! REMOTE/LQ/NLQ = '$REMOTE'/'$LQ'/'$NLQ'"
 					return 1
 				;;
 			esac
@@ -1494,7 +1496,7 @@ _olsr_check_plausi()				# test 1/7: is each non-infinite neighbour in routing-ta
 					sleep 10		# waiting for getting stable
 
 					[ $NLQ -gt 900 -a $LQ -lt 100 ] && {
-						_log it $FUNC daemon crit "[ERR] are wired neighbours LQ/NLQ nearly synchronous? no! REMOTE/LQ/NLQ = '$REMOTE'/'$LQ'/'$NLQ'"
+						_log it $func daemon crit "[ERR] are wired neighbours LQ/NLQ nearly synchronous? no! REMOTE/LQ/NLQ = '$REMOTE'/'$LQ'/'$NLQ'"
 						return 1
 					}
 				}
@@ -1505,62 +1507,62 @@ _olsr_check_plausi()				# test 1/7: is each non-infinite neighbour in routing-ta
 					sleep 10		# waiting for getting stable
 
 					[ $LQ -gt 900 -a $NLQ -lt 100 ] && {
-						_log it $FUNC daemon crit "[ERR] are wired neighbours LQ/NLQ nearly synchronous? no! REMOTE/LQ/NLQ = '$REMOTE'/'$LQ'/'$NLQ'"
+						_log it $func daemon crit "[ERR] are wired neighbours LQ/NLQ nearly synchronous? no! REMOTE/LQ/NLQ = '$REMOTE'/'$LQ'/'$NLQ'"
 						return 1
 					}
 				}
 			}
 
 			if _net ip_reachable "$REMOTE"; then
-				_log it $FUNC daemon debug "[OK] wired remote $REMOTE is reachable"
+				_log it $func daemon debug "[OK] wired remote $REMOTE is reachable"
 			else
 				# e.g. switch fuckup
 				_system reboot_safe "wired remote $REMOTE unreachable"
 			fi
 		}
-	} done <"$FILE"
+	} done <"$file"
 
-	for LINE in $( _olsr show_hna4_slaves ); do {
-		REMOTE="$( ip -oneline route get "$LINE" | cut -d' ' -f3 )"
+	for line_data in $( _olsr show_hna4_slaves ); do {
+		REMOTE="$( ip -oneline route get "$line_data" | cut -d' ' -f3 )"
 
 		if _net ip_reachable "$REMOTE"; then
-			_log it $FUNC daemon debug "[OK] wired hna4-slave $REMOTE is reachable"
+			_log it $func daemon debug "[OK] wired hna4-slave $REMOTE is reachable"
 		else
 			_system reboot_safe "wired hna4-slave $REMOTE unreachable"
 		fi
 	} done
 
-	_log it $FUNC daemon debug "[OK] (are wired neighbours LQ/NLQ nearly synchronous?)"
+	_log it $func daemon debug "[OK] (are wired neighbours LQ/NLQ nearly synchronous?)"
 
 	# each node in mesh has only 1 route?	// fixme! be more correct: is only an error,if in same routing table... (but we check "main")
 						#  fixme! maybe give some time and double check?
 						#  fixme! maybe it's not a big problem if only metric changes, but not gateway? (2 entries with metric diff)
 
 	[ "$( uci get olsrd.@olsrd[0].FIBMetric )" = "flat" ] && {	# cat be approx, correct, flat
-		FILE_RT="/tmp/$FUNC-sorted_routing_table"
-		sed -n 's/^\([0-9]\)\([0-9\/\.]*\).*/\1\2/p' /tmp/OLSR/ROUTING_TABLE_MAIN | sort >$FILE_RT	# only "10.63.153.65/26"
-		LINES1=$( _file lines "$FILE_RT" )
-		LINES2=$( uniq "$FILE_RT" | wc -l )
+		file_rt="/tmp/$func-sorted_routing_table"
+		sed -n 's/^\([0-9]\)\([0-9\/\.]*\).*/\1\2/p' /tmp/OLSR/ROUTING_TABLE_MAIN | sort >$file_rt	# only "10.63.153.65/26"
+		lines1=$( _file lines "$file_rt" )
+		lines2=$( uniq "$file_rt" | wc -l )
 
-		[ "$LINES1" != "$LINES2" ] && {
-			while read -r LINE; do {
-				[ "$LINE" = "$LASTLINE" ] && {
-					case "$LINE" in
+		[ "$lines1" != "$lines2" ] && {
+			while read -r line_data; do {
+				[ "$line_data" = "$lastline" ] && {
+					case "$line_data" in
 						"$WIFINET/$WIFIPRE"*)
 							# fixme! only ignore when hybrid wifimode?
-							_log it $FUNC daemon debug "[ERR] each node in mesh has only 1 route? no - but ignoring wide mask ($( ip route list exact $LINE ))"
+							_log it $func daemon debug "[ERR] each node in mesh has only 1 route? no - but ignoring wide mask ($( ip route list exact $line_data ))"
 						;;
 						*)
-							_log it $FUNC daemon crit "[ERR] each node in mesh has only 1 route? no!: ($( ip route list exact $LINE ))"
+							_log it $func daemon crit "[ERR] each node in mesh has only 1 route? no!: ($( ip route list exact $line_data ))"
 							return 1
 						;;
 					esac
 				}
-				LASTLINE="$LINE"
-			} done <$FILE_RT
+				lastline="$line_data"
+			} done <$file_rt
 		}
 
-		_log it $FUNC daemon debug "[OK] (each node in mesh has only 1 route? [checked $LINES1 routes])"
+		_log it $func daemon debug "[OK] (each node in mesh has only 1 route? [checked $lines1 routes])"
 	}
 
 	local lq_algo="$( uci get olsrd.@olsrd[0].LinkQualityAlgorithm )"
@@ -1583,47 +1585,47 @@ _olsr_check_plausi()				# test 1/7: is each non-infinite neighbour in routing-ta
 		return 1
 	}
 
-	while read -r LINE; do {
-		eval $LINE
+	while read -r line_data; do {
+		eval $line_data
 		[ "$COST" = "1.000" -o "$COST" = "0.100" ] && {
-			METRIC="$( _olsr remoteip2metric $REMOTE )"
+			metric="$( _olsr remoteip2metric $REMOTE )"
 
-			[ "$METRIC" -gt 100 ] && {
-				_log it $FUNC daemon crit "[ERR] strange metric: '$REMOTE' has metric '$METRIC'"
+			[ "$metric" -gt 100 ] && {
+				_log it $func daemon crit "[ERR] strange metric: '$REMOTE' has metric '$metric'"
 				return 1
 			}
 
-			[ "$METRIC" != "1" ] && {
+			[ "$metric" != "1" ] && {
 
-				if algo_is_ffeth_and_link_is_wireless "$LOCAL" && [ "$METRIC" = "2" ]; then
+				if algo_is_ffeth_and_link_is_wireless "$LOCAL" && [ "$metric" = "2" ]; then
 					:
 					# fixme! check also, if there _is_ a metric with 1 over a wired link
 				else
-					_log it $FUNC daemon crit "[ERR] are minimum-cost neighbours linklocal? '$REMOTE' is not! (metric: '$METRIC' cost: $COST)"
+					_log it $func daemon crit "[ERR] are minimum-cost neighbours linklocal? '$REMOTE' is not! (metric: '$metric' cost: $COST)"
 					return 1
 				fi
 			}
 		}
-	} done <"$FILE"
+	} done <"$file"
 
-	[ -n "$METRIC" ] && _log it $FUNC daemon debug "[OK] (are minimum-cost neighbours linklocal?)"
+	[ -n "$metric" ] && _log it $func daemon debug "[OK] (are minimum-cost neighbours linklocal?)"
 
 
 
-	LINES1=$( _file lines "$FILE" )
-	LINES2=$( sed -n 's/^\(LOCAL=[0-9\.]*;REMOTE=[0-9\.]*\);.*/\1/p' $FILE | sort -u | wc -l )
+	lines1=$( _file lines "$file" )
+	lines2=$( sed -n 's/^\(LOCAL=[0-9\.]*;REMOTE=[0-9\.]*\);.*/\1/p' $file | sort -u | wc -l )
 
-	[ "$LINES1" != "$LINES2" ] && {
-		_log it $FUNC daemon crit "[ERR] each local/remote-pair has only one neighbour/link-entry? no! ('$LINES1' != '$LINES2')"
+	[ "$lines1" != "$lines2" ] && {
+		_log it $func daemon crit "[ERR] each local/remote-pair has only one neighbour/link-entry? no! ('$lines1' != '$lines2')"
 
-		while read -r LINE; do {
-			_log it $FUNC daemon crit "[ERR] $LINE -> $( echo $LINE | sed -n 's/^\(LOCAL=[0-9\.]*;REMOTE=[0-9\.]*\);.*/\1/p' )"
-		} done <$FILE
+		while read -r line_data; do {
+			_log it $func daemon crit "[ERR] $line_data -> $( echo $line_data | sed -n 's/^\(LOCAL=[0-9\.]*;REMOTE=[0-9\.]*\);.*/\1/p' )"
+		} done <$file
 
 		return 1
 	}
 
-	_log it $FUNC daemon debug "[OK] (each local/remote-pair has only one neighbour/link-entry?)"
+	_log it $func daemon debug "[OK] (each local/remote-pair has only one neighbour/link-entry?)"
 
 
 	# is inet-nexthop metric1 ?
@@ -1655,18 +1657,18 @@ _olsr_check_plausi()				# test 1/7: is each non-infinite neighbour in routing-ta
 			LOSS="$( ping -q -c 1 $REMOTE | sed -n 's/^.*packets received, \([0-9]*\)%.*/\1/p' )"
 
 			[ ${LOSS:-100} -eq 0 ] && {
-				[ "$ERROR" = "1" ] && _log it $FUNC daemon info "[OK] inet-gateway $REMOTE ping OK, after try $I"
+				[ "$ERROR" = "1" ] && _log it $func daemon info "[OK] inet-gateway $REMOTE ping OK, after try $I"
 				break
 			}
 
-			_log it $FUNC daemon info "[ERR] inet-gateway $REMOTE FAIL (${LOSS}% packetloss with ping, after try $I)"
+			_log it $func daemon info "[ERR] inet-gateway $REMOTE FAIL (${LOSS}% packetloss with ping, after try $I)"
 			ERROR=1
 			sleep 10
 			I=$(( I + 1 ))
 		} done
 		[ $I -eq 10 ] && _system reboot_safe "inet-gateway $REMOTE FAIL (${LOSS}% packetloss with ping, after try $I)"
 
-		_log it $FUNC daemon debug "[OK] (ping to inet-gateway $REMOTE works)"
+		_log it $func daemon debug "[OK] (ping to inet-gateway $REMOTE works)"
 	}
 
 
@@ -1674,8 +1676,8 @@ _olsr_check_plausi()				# test 1/7: is each non-infinite neighbour in routing-ta
 	local percent_border="-35" percent_diff
 	COUNT=0
 
-	while read -r LINE; do {		# test 7/7: strong change to more worse values of wireless neighs / better check LQ only?
-		eval $LINE
+	while read -r line_data; do {		# test 7/7: strong change to more worse values of wireless neighs / better check LQ only?
+		eval $line_data
 		[ "$LOCAL" = "$WIFIADR" ] && {
 			sum_wireless_neighs=$(( sum_wireless_neighs + 1 ))
 
@@ -1687,7 +1689,7 @@ _olsr_check_plausi()				# test 1/7: is each non-infinite neighbour in routing-ta
 
 			sum_cost=$(( sum_cost + COST ))
 		}
-	} done <"$FILE"
+	} done <"$file"
 
 	[ -e "/tmp/OLSR/sum_cost_wireless" ] && {
 		read -r sum_cost_old <"/tmp/OLSR/sum_cost_wireless"
@@ -1713,16 +1715,16 @@ _olsr_check_plausi()				# test 1/7: is each non-infinite neighbour in routing-ta
 
 			if [ $percent_diff -le $percent_border ]; then
 				if [ "$option" = "deep" ]; then
-					_log it $FUNC daemon info "deep check: fixme: $message"
+					_log it $func daemon info "deep check: fixme: $message"
 					# _wifi phy_restart "$WIFIDEV" "$message"
 				else
-					_log it $FUNC daemon info "no deep check: $message"
+					_log it $func daemon info "no deep check: $message"
 				fi
 			else
-				_log it $FUNC daemon info "$message"
+				_log it $func daemon info "$message"
 			fi
 		else
-			_log it $FUNC daemon info "costs getting better: $message"
+			_log it $func daemon info "costs getting better: $message"
 		fi
 	}
 
@@ -1755,7 +1757,9 @@ _olsr_neighs_extended_evalable()
 
 _olsr_neighs_meshrdf_evalable()		# e.g. ~ 422 : 10.63.2.1 : 10.63.3.65 : COST : 2.123 : 1.234 : 1.678 : 1 : 12 : 5.5 : 5180 : 5
 {							# 1+3+4+4+1+4+4+4+1+2+2 = 30 bytes / neigh
-	local FILE='/tmp/OLSR/LINKS.sh'	# see build_tables()
+	local remote_nodeid
+	local target
+	local file='/tmp/OLSR/LINKS.sh'	# see build_tables()
 	local json="$TMPDIR/links.json"	# FIXME! add _speedtest_stats()
 
 	case "$CONFIG_PROFILE" in
@@ -1771,11 +1775,11 @@ _olsr_neighs_meshrdf_evalable()		# e.g. ~ 422 : 10.63.2.1 : 10.63.3.65 : COST : 
 		;;
 	esac
 
-	[ -e "$FILE" ] || return 1
+	[ -e "$file" ] || return 1
 
-	local METHOD='COST'	# linkcost / etx / batadv / ...
+	local method='COST'	# linkcost / etx / batadv / ...
 	local COUNT=0
-	local LOCAL REMOTE LQ NLQ COST DEVTYPE METRIC
+	local LOCAL REMOTE LQ NLQ COST devtype_sym metric
 	local txrate txthroughput mac freq dev chanbw devname devmac
 	local hna4 route local_ip remote_ip remote_id olsr_wired_perfect devtype
 
@@ -1785,13 +1789,13 @@ _olsr_neighs_meshrdf_evalable()		# e.g. ~ 422 : 10.63.2.1 : 10.63.3.65 : COST : 
 		eval $LINE
 		isnumber "$COUNT" || continue
 
-		METRIC="$( _olsr remoteip2metric "$REMOTE" )"
-		REMOTE_ID="$( _ipsystem get "$REMOTE" )"
+		metric="$( _olsr remoteip2metric "$REMOTE" )"
+		remote_nodeid="$( _ipsystem get "$REMOTE" )"
 		dev="$( _net ip2dev "$LOCAL" )"
 		freq="$( _wifi dev2freq "$dev" )"
 		chanbw="$( _wifi dev2chanbw "$dev" )"
-		DEVTYPE="$( _net dev_type "$dev" )"
-		DEVTYPE="$( _net devtype2symbol "$DEVTYPE" )"
+		devtype_sym="$( _net dev_type "$dev" )"
+		devtype_sym="$( _net devtype2symbol "$devtype_sym" )"
 		devname="$( _net dev2name "$dev" )"
 		devmac="$( _net dev2mac "$dev" )"	# TODO: xx for inner 2 bytes
 		# TODO: COST should be integer?
@@ -1821,13 +1825,13 @@ _olsr_neighs_meshrdf_evalable()		# e.g. ~ 422 : 10.63.2.1 : 10.63.3.65 : COST : 
 	},
 EOF
 
-		printf '%s' "${DEVTYPE}$REMOTE_ID:$LOCAL:$REMOTE:$METHOD:$LQ:$NLQ:$COST:$METRIC:${txrate:-0}:${txthroughput:-0}:$freq:${chanbw}"
-	} done <"$FILE"
+		printf '%s' "${devtype_sym}$remote_nodeid:$LOCAL:$REMOTE:$method:$LQ:$NLQ:$COST:$metric:${txrate:-0}:${txthroughput:-0}:$freq:${chanbw}"
+	} done <"$file"
 
 	# replace last comma with ']'
 	sed -i '$s/,$/\n]/' "$json"
 
-	olsr_wired_perfect="$METHOD:1.000:1.000:1.000:1:0:0:0:0"	# lq/nlq/cost/metric/tx/tx/freq/chanbw
+	olsr_wired_perfect="$method:1.000:1.000:1.000:1:0:0:0:0"	# lq/nlq/cost/metric/tx/tx/freq/chanbw
 	devtype="$( _net devtype2symbol 'wired' )"
 
 	for hna4 in $( _olsr show_hna4_slaves ); do {
@@ -1866,23 +1870,24 @@ _olsr_lqmultiplier()
 
 _olsr_neighs_humanreadable()		# TODO: latitude/longitude/distance + speed
 {
-	local FILE='/tmp/OLSR/LINKS.sh'
-	local GATEWAY_IP="$( ip route list exact 0.0.0.0/0 | sed -n 's/^.* via \([0-9\.]*\) .*/\1/p;q' )" # FIXME! more abstraction, works
+	local spacer3
+	local links_file='/tmp/OLSR/LINKS.sh'
+	local gateway_ip="$( ip route list exact 0.0.0.0/0 | sed -n 's/^.* via \([0-9\.]*\) .*/\1/p;q' )" # FIXME! more abstraction, works
 	local minstrel_stats file value txrate txgoodput txeff
 	local dev devtype symbol freq signal phy line freq_signal_dev
-	local DNS METRIC LIST LINE DEVTYPE SPACER1 SPACER2 SPACER4 MAX1 MAX2 LQMULTI LQMULTI_ALL
+	local dns metric list line_data spacer1 spacer2 spacer4 max1 max2 lqmulti lqmulti_all
 	local COUNT=0 LOCAL REMOTE LQ NLQ COST
 
-	LIST="$( sed -n 's/^LOCAL=\([0-9\.]*\).*/\1/p' "$FILE" )"		# all local IP's
-	MAX1="$( _sanitizer run "$LIST" list_get_longest_string )"
-	LIST="$( sed -n 's/^.*;REMOTE=\([0-9\.]*\).*/\1/p' "$FILE" )"		# all remote IP's
-	MAX2="$( _sanitizer run "$LIST" list_get_longest_string )"
-	LQMULTI_ALL="$( _olsr lqmultiplier )"
+	list="$( sed -n 's/^LOCAL=\([0-9\.]*\).*/\1/p' "$links_file" )"		# all local IP's
+	max1="$( _sanitizer run "$list" list_get_longest_string )"
+	list="$( sed -n 's/^.*;REMOTE=\([0-9\.]*\).*/\1/p' "$links_file" )"		# all remote IP's
+	max2="$( _sanitizer run "$list" list_get_longest_string )"
+	lqmulti_all="$( _olsr lqmultiplier )"
 
-	[ $( echo "$LIST" | wc -w ) -gt 9 ] && SPACER3=' '  	# for numbering layout
+	[ $( echo "$list" | wc -w ) -gt 9 ] && spacer3=' '  	# for numbering layout
 
-	while read -r LINE; do {
-	  	eval $LINE
+	while read -r line_data; do {
+	  	eval $line_data
 
 		[ "$COST" = "INFINITE" ] && COST=
 
@@ -1892,20 +1897,20 @@ _olsr_neighs_humanreadable()		# TODO: latitude/longitude/distance + speed
 		symbol="${symbol}${symbol}"		# looks better: e.g. '~' = '~~'
 
 		MAC="$( _net ip2mac "$REMOTE" lazy )"
-		SPACER1="$( _sanitizer run "$MAX1 $LOCAL"  add_length_diff_with_spaces )"			# ip's should always have
-		SPACER2="$( _sanitizer run "$MAX2 $REMOTE" add_length_diff_with_spaces )"			# the same length
-		DNS="$( _net ip2dns $REMOTE )"
-		METRIC="$( _olsr remoteip2metric $REMOTE )"
+		spacer1="$( _sanitizer run "$max1 $LOCAL"  add_length_diff_with_spaces )"			# ip's should always have
+		spacer2="$( _sanitizer run "$max2 $REMOTE" add_length_diff_with_spaces )"			# the same length
+		dns="$( _net ip2dns $REMOTE )"
+		metric="$( _olsr remoteip2metric $REMOTE )"
 		[ $COUNT -gt 9 ] && unset SPACER3					# 9 -> ' 9'; 10 = 10
 
-		if [ -n "$LQMULTI_ALL" ]; then
-			LQMULTI="$LQMULTI_ALL"
+		if [ -n "$lqmulti_all" ]; then
+			lqmulti="$lqmulti_all"
 		else
-			LQMULTI="$( _olsr lqmultiplier "$REMOTE" )"
+			lqmulti="$( _olsr lqmultiplier "$REMOTE" )"
 		fi
 
-		SPACER4='  '
-		[ "$REMOTE" = "$GATEWAY_IP" ] && SPACER4='>>'
+		spacer4='  '
+		[ "$REMOTE" = "$gateway_ip" ] && spacer4='>>'
 
 		if [ "$symbol" = '~~' ]; then
 			freq="$( _wifi dev2freq "$dev" )"
@@ -1983,9 +1988,9 @@ _olsr_neighs_humanreadable()		# TODO: latitude/longitude/distance + speed
 			freq_signal_dev='                                          '
 		fi
 
-		echo "${SPACER3}${COUNT}:${SPACER4}${LOCAL}${SPACER1} ${symbol}${METRIC:=0}${symbol} ${REMOTE}${SPACER2}  $freq_signal_dev  $minstrel_stats  LQ/NLQ/COST: ${LQ} / ${NLQ} / ${COST:=~    }  MAC+DNS: ${MAC:=??:??:??:??:??:??} '${DNS:=unknown}' ${LQMULTI}"
+		echo "${spacer3}${COUNT}:${spacer4}${LOCAL}${spacer1} ${symbol}${metric:=0}${symbol} ${REMOTE}${spacer2}  $freq_signal_dev  $minstrel_stats  LQ/NLQ/COST: ${LQ} / ${NLQ} / ${COST:=~    }  MAC+DNS: ${MAC:=??:??:??:??:??:??} '${dns:=unknown}' ${lqmulti}"
 
-	} done <"$FILE"
+	} done <"$links_file"
 
 	local hna4 route local_ip remote_ip olsr_ignore
 	olsr_ignore="$( uci -q get firewall.@ignoreolsr[0].ip )"

@@ -24,69 +24,70 @@ log ()
 
 unixtime2week ()
 {
-	local UNIXTIME="$1"
+	local unixtime="$1"
 
-	date --date @$UNIXTIME +%V
+	date --date @$unixtime +%V
 }
 
 unixtime2year ()
 {
-	local UNIXTIME="$1"
+	local unixtime="$1"
 
-	date --date @$UNIXTIME +%Y
+	date --date @$unixtime +%Y
 }
 
 unixtime_seems_plausi ()
 {
-	local UNIXTIME_OLD="$1"
-	local UNIXTIME_NEW="$2"
+	local yeardiff
+	local unixtime_old="$1"
+	local unixtime_new="$2"
 
-	[ -z "$UNIXTIME_OLD" ] && return 0
-	[ -z "$UNIXTIME_NEW" ] && return 1
+	[ -z "$unixtime_old" ] && return 0
+	[ -z "$unixtime_new" ] && return 1
 
-	YEARDIFF="$(( $( unixtime2year $UNIXTIME_NEW ) - $( unixtime2year $UNIXTIME_OLD ) ))"
-	[ $YEARDIFF -gt 1 -o $YEARDIFF -lt -1 ] && return 1
+	yeardiff="$(( $( unixtime2year $unixtime_new ) - $( unixtime2year $unixtime_old ) ))"
+	[ $yeardiff -gt 1 -o $yeardiff -lt -1 ] && return 1
 
 	return 0
 }
 
 compress ()
 {
-	local MONTH_QUADRUPLE="$1"
-	local ARG1="$2"
-	local WEEK_NOW="$( date +%V )"		# turn of year
+	local month_quadruple="$1"
+	local arg1="$2"
+	local week_now="$( date +%V )"		# turn of year
 
-	[ "$WEEK_NOW" = "02" ] && {
-		WEEK_NOW=55				# real_week - last_week_found must be >1
+	[ "$week_now" = "02" ] && {
+		week_now=55				# real_week - last_week_found must be >1
 	}
 
-	local FILE
-	local LIST_FILES
+	local file
+	local list_files
 
 	shift
-	while [ -n "$ARG1" ]; do {
-		FILE="$WORKINGDIR/meshrdf_week${ARG1}.txt"
+	while [ -n "$arg1" ]; do {
+		file="$WORKINGDIR/meshrdf_week${arg1}.txt"
 
-		[ -e "$FILE" ] && {
-			logger -s "adding '$FILE'"
-			LIST_FILES="$LIST_FILES $FILE"
+		[ -e "$file" ] && {
+			logger -s "adding '$file'"
+			list_files="$list_files $file"
 		}
 
 		shift
-		[ -z "$1" -a -n "$LIST_FILES" ] && {
-			[ $(( WEEK_NOW - ARG1 )) -gt 1 ] && {		# only compress, if older than 1 week
+		[ -z "$1" -a -n "$list_files" ] && {
+			[ $(( week_now - arg1 )) -gt 1 ] && {		# only compress, if older than 1 week
 			
-				log "trying to .tar.bz2 $LIST_FILES"
+				log "trying to .tar.bz2 $list_files"
 
-				if tar cvjf $WORKINGDIR/meshrdf-monthquadruple-${MONTH_QUADRUPLE}.tar.bz2 $LIST_FILES ; then
-					rm $LIST_FILES
+				if tar cvjf $WORKINGDIR/meshrdf-monthquadruple-${month_quadruple}.tar.bz2 $list_files ; then
+					rm $list_files
 				else
-					log "error during tar $LIST_FILES"
+					log "error during tar $list_files"
 				fi
 			}
 		}
 
-		ARG1="$1"
+		arg1="$1"
 	} done
 }
 

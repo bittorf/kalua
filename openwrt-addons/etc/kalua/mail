@@ -174,31 +174,31 @@ _mail_send_telegram()
 _mail_send()		# todo: we need a simple addressbook for phone,email,shortname,name...
 {
 	local funcname='mail_send'
-	local      FROM_REAL="$1"	# ARG1, string (name,  format: title, surname name  )
-	local      FROM_MAIL="$2"	# ARG2, string (email, format: recipient@domain.foo )
-	local RECIPIENT_REAL="$3"	# ARG3, string (name)
-	local RECIPIENT_MAIL="$4"	# ARG4, string (email)
-	local       MAILFILE="$5"	# ARG5, string (name of file with body-text and variables)
-	local           VAR1="$6"	# ARG6, string (user-defineable, for using in mail.txt)
-	local           VAR2="$7"	# ARG7, string
-	local           VAR3="$8"	# ARG8, string
-	local      LIST_FILE="$9"
-	local FILE
-	local NETCAT_BIN='nc'
+	local      from_real="$1"	# ARG1, string (name,  format: title, surname name  )
+	local      from_mail="$2"	# ARG2, string (email, format: recipient@domain.foo )
+	local recipient_real="$3"	# ARG3, string (name)
+	local recipient_mail="$4"	# ARG4, string (email)
+	local       mailfile="$5"	# ARG5, string (name of file with body-text and variables)
+	local           var1="$6"	# ARG6, string (user-defineable, for using in mail.txt)
+	local           var2="$7"	# ARG7, string
+	local           var3="$8"	# ARG8, string
+	local      list_file="$9"
+	local file
+	local netcat_bin='nc'
 
-	[ -e "$MAILFILE" ] || {
-		_log it $funcname user crit "can't read '$MAILFILE' - aborting (usage: _$funcname myname me@world.org yourname you@world.org mailfile"
+	[ -e "$mailfile" ] || {
+		_log it $funcname user crit "can't read '$mailfile' - aborting (usage: _$funcname myname me@world.org yourname you@world.org mailfile"
 		return
 	}
 
 	# TODO: sanitize: RECIPIENT_MAIL
 
-	local SUBJECT="$( head -n1 $MAILFILE | sed "s#\$VAR1#$VAR1#g" )"
-	local FQDN="$( uci get system.@system[0].hostname ).local"		# fixme! we should handshake the HELO with the servers name, not ours
-	local ADMIN_REAL="$( uci get system.@admin[0].name )"
-	local ADMIN_MAIL="$( uci get system.@admin[0].mail )"
+	local subject="$( head -n1 $mailfile | sed "s#\$VAR1#$var1#g" )"
+	local fqdn="$( uci get system.@system[0].hostname ).local"		# fixme! we should handshake the HELO with the servers name, not ours
+	local admin_real="$( uci get system.@admin[0].name )"
+	local admin_mail="$( uci get system.@admin[0].mail )"
 	local MAIL="/tmp/outgoing_mail_$CONFIG_PROFILE.$NODENUMBER.$( _system date humanreadable ).$( _system date unixtime )"
-	local BOUNDARY="dc+cDN39EJAMEtIO"					# maybe random?
+	local boundary="dc+cDN39EJAMEtIO"					# maybe random?
 	local tar_archiv line
 
 	_log it $funcname daemon debug "[BEGIN]"
@@ -242,10 +242,10 @@ _mail_send()		# todo: we need a simple addressbook for phone,email,shortname,nam
 
 	netcat_version_information()
 	{
-		$NETCAT_BIN --help 2>&1 | grep -F "BusyBox v"	&& return
-		$NETCAT_BIN --help 2>&1 | grep -F "GNU netcat"	&& return
-		$NETCAT_BIN -h     2>&1 | grep -F "netcat"	&& return
-		$NETCAT_BIN -h     2>&1 | grep -F "[v"		&& return
+		$netcat_bin --help 2>&1 | grep -F "BusyBox v"	&& return
+		$netcat_bin --help 2>&1 | grep -F "GNU netcat"	&& return
+		$netcat_bin -h     2>&1 | grep -F "netcat"	&& return
+		$netcat_bin -h     2>&1 | grep -F "[v"		&& return
 	}
 
 	wellform_mailaddress_and_realname()
@@ -262,35 +262,35 @@ _mail_send()		# todo: we need a simple addressbook for phone,email,shortname,nam
 
 	_do init	
 
-	_do raw_smtp "HELO ${FQDN}"
+	_do raw_smtp "HELO ${fqdn}"
 #	_do raw_smtp "MAIL FROM: $( wellform_mailaddress_and_realname "$FROM_MAIL" "$FROM_REAL"		 )"
-	_do raw_smtp "MAIL FROM: $FROM_MAIL"
+	_do raw_smtp "MAIL FROM: $from_mail"
 #	_do raw_smtp "RCPT TO: $(   wellform_mailaddress_and_realname "$RECIPIENT_MAIL" "$RECIPIENT_REAL" )"
-	_do raw_smtp "RCPT TO: $RECIPIENT_MAIL"
+	_do raw_smtp "RCPT TO: $recipient_mail"
 	_do raw_smtp "DATA"
 
-	_do "From: $( wellform_mailaddress_and_realname "$FROM_MAIL" "$FROM_REAL"		)"
-	_do "To: $(   wellform_mailaddress_and_realname "$RECIPIENT_MAIL" "$RECIPIENT_REAL"	)"	# can be multiple RCPT's:
+	_do "From: $( wellform_mailaddress_and_realname "$from_mail" "$from_real"		)"
+	_do "To: $(   wellform_mailaddress_and_realname "$recipient_mail" "$recipient_real"	)"	# can be multiple RCPT's:
 #	_do "Cc: $(   wellform_mailaddress_and_realname "$ADMIN_MAIL" "$ADMIN_REAL"		)"
 
 	_do "Date: $( _system date mail )"
-	_do "Message-ID: <$( date +%s%d%b%y-%H_%M )@${FQDN}>"		# 121016909907May08-16_04@buffalo422.local
+	_do "Message-ID: <$( date +%s%d%b%y-%H_%M )@${fqdn}>"		# 121016909907May08-16_04@buffalo422.local
 
 	# we always send multipart, but mostly with 1 part 8-)
 	_do "MIME-Version: 1.0"
-	_do "Content-Type: multipart/mixed; boundary=\"${BOUNDARY}\""
+	_do "Content-Type: multipart/mixed; boundary=\"${boundary}\""
 	_do "Content-Disposition: inline"
 	_do "Content-Transfer-Encoding: 8bit"
 
-	_do "Organization: ${ADMIN_REAL} @ $HOSTNAME @ $CONFIG_PROFILE"
-	_do "Reply-To: $( wellform_mailaddress_and_realname "$ADMIN_MAIL" "$ADMIN_REAL" )"
+	_do "Organization: ${admin_real} @ $HOSTNAME @ $CONFIG_PROFILE"
+	_do "Reply-To: $( wellform_mailaddress_and_realname "$admin_mail" "$admin_real" )"
 	_do "X-Mailer: netcat is $( netcat_version_information | head -n1 )"
 	_do "X-Operating-System: $( cat /proc/version )"
 	_do "X-Firmware: $FFF_PLUS_VERSION / r$OPENWRT_REV"
-	_do "Subject: $SUBJECT"
+	_do "Subject: $subject"
 	_do linefeed
 
-	_do "--${BOUNDARY}"
+	_do "--${boundary}"
 	_do "Content-Type: text/plain; charset=iso-8859-1"
 	_do "Content-Disposition: inline"
 	_do "Content-Transfer-Encoding: 8bit"
@@ -300,76 +300,76 @@ _mail_send()		# todo: we need a simple addressbook for phone,email,shortname,nam
 	IFS="
 "
 						# 1st/2nd line subject/empty
-	sed '3,999!d' $MAILFILE |
-	 sed	-e "s#\$VAR1#$VAR1#g" \
-		-e "s#\$VAR2#$VAR2#g" \
-		-e "s#\$VAR3#$VAR3#g" | while read -r line; do _do "$line"; done
+	sed '3,999!d' $mailfile |
+	 sed	-e "s#\$VAR1#$var1#g" \
+		-e "s#\$VAR2#$var2#g" \
+		-e "s#\$VAR3#$var3#g" | while read -r line; do _do "$line"; done
 
 	IFS="$oldifs"
 
 	_do ''
 
 	tar_archiv='/tmp/archiv.tar'
-	[ -n "$LIST_FILE" ] && {
+	[ -n "$list_file" ] && {
 		bool_true 'system.@weblogin[0].pdf_allow_archiv' && {	# tar is often blocked as SPAM
-			tar cf "$tar_archiv" $LIST_FILE && {
+			tar cf "$tar_archiv" $list_file && {
 				echo "all_files_together" >"$tar_archiv.desc"
-				LIST_FILE="$LIST_FILE $tar_archiv"
+				list_file="$list_file $tar_archiv"
 			}
 		}
 	}
 
-	for FILE in $LIST_FILE; do {
-		_do "--${BOUNDARY}"
-		_do "Content-Type: $( _filetype detect_mimetype "$FILE" )"
+	for file in $list_file; do {
+		_do "--${boundary}"
+		_do "Content-Type: $( _filetype detect_mimetype "$file" )"
 
-		[ -e "$FILE.desc" ] && {
-			_do "Content-Description: $( cat "$FILE.desc" )"
+		[ -e "$file.desc" ] && {
+			_do "Content-Description: $( cat "$file.desc" )"
 		}
 
-		_do "Content-Disposition: attachment; filename=\"$( basename "$FILE" )\""
+		_do "Content-Disposition: attachment; filename=\"$( basename "$file" )\""
 		_do "Content-Transfer-Encoding: quoted-printable"
 		_do ''
 
-		_mail encode_quoted_printable "$FILE" >>$MAIL
+		_mail encode_quoted_printable "$file" >>$MAIL
 		_do ''
 	} done
 
-	[ -n "$FILE" ] && {
-		_do "--${BOUNDARY}--"
+	[ -n "$file" ] && {
+		_do "--${boundary}--"
 	}
 
 	_do raw_smtp "."
 	_do raw_smtp "QUIT"
 
-	_log it $funcname daemon info "sending mail to '${RECIPIENT_MAIL}' from file '$MAIL'"
+	_log it $funcname daemon info "sending mail to '${recipient_mail}' from file '$MAIL'"
 	if _mail send_mailfile "$MAIL" ; then
-		_log it $funcname user notice "[OK] sent mail to '$RECIPIENT_MAIL' went fine"
+		_log it $funcname user notice "[OK] sent mail to '$recipient_mail' went fine"
 	else
-		_log it $funcname user notice "[ERR] sending mail to '$RECIPIENT_MAIL' failed, but is re-scheduled"
+		_log it $funcname user notice "[ERR] sending mail to '$recipient_mail' failed, but is re-scheduled"
 		return 1
 	fi
 }
 
 _mail_send_mailfile()
 {
-	local MAILFILE="$1"			# must be ready formatted
+	local mailfile="$1"			# must be ready formatted
 						# important: 'file' will be removed after good sending from this function
-	[ -e "$MAILFILE" ] || return 1
+	[ -e "$mailfile" ] || return 1
 
-	local FUNC="mail_send_mailfile"
-	local LINE OUT RC ERROR unixtime
-	local NETCAT_BIN="nc"
-	local SERVER="$( uci get mail.@smtp[0].server )"
-	local PORT="$(   uci get mail.@smtp[0].port   )"
-	local ERRORFILE="/tmp/$FUNC.error.$$"
+	local func="mail_send_mailfile"
+	local line out rc error unixtime
+	local netcat_bin="nc"
+	local server="$( uci get mail.@smtp[0].server )"
+	local port="$(   uci get mail.@smtp[0].port   )"
+	local errorfile="/tmp/$func.error.$$"
 	local auth="$( uci get mail.@smtp[0].auth )"		# e.g. '-P 222 user@server:dir'
 	local auth_port=
 
 	case "$auth" in
 		*'smtp'*)
 			_mail pop3_check_stats || {			# pop before smtp must be configured on mailserver
-				_mail stash_for_later_resend "$MAILFILE"
+				_mail stash_for_later_resend "$mailfile"
 				return 0
 			}
 		;;
@@ -401,10 +401,10 @@ _mail_send_mailfile()
 	{
 		local option="$1"
 
-		[ "$option" = 'error' ] && _log it $FUNC daemon info 'function_cancelled'
+		[ "$option" = 'error' ] && _log it $func daemon info 'function_cancelled'
 
-		[ -e "$MAILFILE"  ] && rm "$MAILFILE"
-		[ -e "$ERRORFILE" ] && rm "$ERRORFILE"
+		[ -e "$mailfile"  ] && rm "$mailfile"
+		[ -e "$errorfile" ] && rm "$errorfile"
 
 		trap - HUP INT QUIT TERM
 	}
@@ -414,46 +414,46 @@ _mail_send_mailfile()
 	sanitize_server_answer()		# add '+' and remove LF/CR
 	{
 		echo "$1" |
-		 while read -r LINE; do {
-		 	_log it $FUNC daemon info "SERVER: $LINE"
+		 while read -r line; do {
+		 	_log it $func daemon info "SERVER: $line"
 		 } done
 
 		echo "$1" |
 		 cut -d' ' -f1 |
-		  while read -r LINE; do {
-			[ -n "$LINE" ] && printf '%s' "+$LINE"
+		  while read -r line; do {
+			[ -n "$line" ] && printf '%s' "+$line"
 		  } done
 	}
 
 	case "$auth" in
 		*'smtp'*)
-			OUT="$( $NETCAT_BIN $SERVER $PORT 2>"$ERRORFILE" <"$MAILFILE" )"
-			RC=$?
-			OUT="$( sanitize_server_answer "$OUT" )"
+			out="$( $netcat_bin $server $port 2>"$errorfile" <"$mailfile" )"
+			rc=$?
+			out="$( sanitize_server_answer "$out" )"
 		;;
 		*)
 			# we use a unixtimestamp, otherwise the next file overwrites the old file on server
 			unixtime=$( _system date unixtime )
 
-			_log it $FUNC daemon info "scp $auth_port '$MAILFILE.$unixtime.readable' $auth"
-			cat "$MAILFILE" >"$MAILFILE.$unixtime.readable"
+			_log it $func daemon info "scp $auth_port '$mailfile.$unixtime.readable' $auth"
+			cat "$mailfile" >"$mailfile.$unixtime.readable"
 
 			if   pidof scp >/dev/null; then
-				_log it $FUNC daemon info "scp already running"
-				echo "scp-already active" >"$ERRORFILE"
-			elif scp -i "$( _ssh key_public_fingerprint_get keyfilename )" $auth_port "$MAILFILE.$unixtime.readable" $auth ; then
-				OUT='+220+250+250+250+354+250+221'
+				_log it $func daemon info "scp already running"
+				echo "scp-already active" >"$errorfile"
+			elif scp -i "$( _ssh key_public_fingerprint_get keyfilename )" $auth_port "$mailfile.$unixtime.readable" $auth ; then
+				out='+220+250+250+250+354+250+221'
 			else
-				RC=$?
-				_log it $FUNC daemon info "scp '$MAILFILE.$unixtime.readable' $auth - failed: rc: $RC"
-				echo "scp-error" >"$ERRORFILE"
+				rc=$?
+				_log it $func daemon info "scp '$mailfile.$unixtime.readable' $auth - failed: rc: $rc"
+				echo "scp-error" >"$errorfile"
 			fi
 
-			rm "$MAILFILE.$unixtime.readable"
+			rm "$mailfile.$unixtime.readable"
 		;;
 	esac
 
-	case "$OUT" in
+	case "$out" in
 		"+220+250+530"*)
 			# 530 = Authentication required
 			_mail pop3_check_stats force
@@ -464,7 +464,7 @@ _mail_send_mailfile()
 		"+220")
 			# 220 only = hanging connection with buggy telnet/nc client: e.g. busybox 1.19.4 = b0rken to mail.gmx.net, 1.21.1 = OK
 			# maybe also, when password is invalid temporarily
-			_log it $FUNC user alert "[ERR] returncode: '$RC' - '$SERVER'-answer: '$OUT' message: '$ERROR' - mail stashed"
+			_log it $func user alert "[ERR] returncode: '$rc' - '$server'-answer: '$out' message: '$error' - mail stashed"
 			_mail stash_for_later_resend
 
 			cleanup ok
@@ -473,13 +473,13 @@ _mail_send_mailfile()
 		"+220+250+501"*|"+220+250+250+250+354+501"*)
 			# 501 = Syntax error in parameters or arguments
 			# 220 only = hanging connection with buggy telnet/nc client: e.g. busybox 1.19.4 = b0rken to mail.gmx.net, 1.21.1 = OK
-			_log it $FUNC user alert "[ERR] returncode: '$RC' - '$SERVER'-answer: '$OUT' message: '$ERROR' - mailfile deleted"
+			_log it $func user alert "[ERR] returncode: '$rc' - '$server'-answer: '$out' message: '$error' - mailfile deleted"
 
 			cleanup ok
 			return 0
 		;;
 		"+220+250+250+250+354+250+221"*)	# fixme! maybe too strict...
-			case "$OUT" in			# fixme! for each RCPT we must add an additional "250 2.1.5"
+			case "$out" in			# fixme! for each RCPT we must add an additional "250 2.1.5"
 				*"+354+250+221")
 					cleanup ok
 					return 0
@@ -487,24 +487,24 @@ _mail_send_mailfile()
 			esac
 		;;
 		*)
-			read -r ERROR <"$ERRORFILE"
-			rm "$ERRORFILE"
+			read -r error <"$errorfile"
+			rm "$errorfile"
 
-			_log it $FUNC user info "[ERR] returncode: '$RC' - '$SERVER'-answer: '$OUT' message: '$ERROR' - debug file '$MAILFILE'"
+			_log it $func user info "[ERR] returncode: '$rc' - '$server'-answer: '$out' message: '$error' - debug file '$mailfile'"
 
-			case "$ERROR" in
+			case "$error" in
 				*'scp-error'*)
 					_mail stash_for_later_resend
 					return 0
 				;;
 				*"No route to host"*)
-					_log it $FUNC user alert "[ERR] during smtp to $SERVER $PORT, message: $ERROR, file: $MAILFILE, port blocked? try 587"
+					_log it $func user alert "[ERR] during smtp to $server $port, message: $error, file: $mailfile, port blocked? try 587"
 					_mail stash_for_later_resend
 					return 0
 				;;
 				*)
-					_log it $FUNC user info "scheduling _mail send_mailfile '$MAILFILE'"
-					echo >>$SCHEDULER "_mail send_mailfile '$MAILFILE'"
+					_log it $func user info "scheduling _mail send_mailfile '$mailfile'"
+					echo >>$SCHEDULER "_mail send_mailfile '$mailfile'"
 				;;
 			esac
 
@@ -517,11 +517,11 @@ _mail_encode_quoted_printable()		# http://en.wikipedia.org/wiki/Quoted-printable
 {					# http://rand-mh.sourceforge.net/book/overall/mulmes.html	// debug: apt-get install qprint
 	local funcname="mail_encode_quoted_printable"
 
-	local FILE="$1"			# fixme! there is no check for special chars, done already:
-	local WRAP=71			# - tab/space at the end of a line to '=09' / '=20'
-	local BUFFER="$WRAP"		# - newlines to '=0A'
-	local WINDOWSTART=1		# - linewrap at 75 column + a softbreak '='
-	local LINE OUTPUT		# - encoded special chars must not be line-wrapped
+	local file="$1"			# fixme! there is no check for special chars, done already:
+	local wrap=71			# - tab/space at the end of a line to '=09' / '=20'
+	local buffer="$wrap"		# - newlines to '=0A'
+	local windowstart=1		# - linewrap at 75 column + a softbreak '='
+	local line output		# - encoded special chars must not be line-wrapped
 
 	_stopwatch start "$funcname"
 
@@ -529,42 +529,42 @@ _mail_encode_quoted_printable()		# http://en.wikipedia.org/wiki/Quoted-printable
 	IFS="
 "
 #	sed -e 's/	$/=09/' -e 's/ $/=20/' -e 's/$/=0A/' "$FILE" | while read -r LINE; do {
-	sed -e 's/=/=3D/g' -e 's/$/=00/' "$FILE" | while read -r LINE; do {
+	sed -e 's/=/=3D/g' -e 's/$/=00/' "$file" | while read -r line; do {
 		while loop infinite; do {
-			case "$LINE" in
-				'.'*) LINE="=2E$( echo "$LINE" | cut -b 2- )"
+			case "$line" in
+				'.'*) line="=2E$( echo "$line" | cut -b 2- )"
 			esac
 
-			if   [ ${#LINE} -lt $BUFFER ]; then
-				LINE="$( echo "$LINE" | sed 's/=00$//' )"
-				printf '%s\r\n' "$LINE"
+			if   [ ${#line} -lt $buffer ]; then
+				line="$( echo "$line" | sed 's/=00$//' )"
+				printf '%s\r\n' "$line"
 				break
-			elif [ ${#LINE} -eq $BUFFER ]; then
-				echo "${LINE}="
-				BUFFER=$WRAP
+			elif [ ${#line} -eq $buffer ]; then
+				echo "${line}="
+				buffer=$wrap
 				break		# fetch next LINE
 			else
 				# means: ${#LINE} -gt $BUFFER
-				OUTPUT="$( echo "$LINE" | cut -b $WINDOWSTART-$BUFFER )"	# fixme! newer busybox can 'echo ${A:5:7}'
+				output="$( echo "$line" | cut -b $windowstart-$buffer )"	# fixme! newer busybox can 'echo ${A:5:7}'
 
-				case "$OUTPUT" in
+				case "$output" in
 					*=|*" ")				# =A0 at the end (encoded) must not be wrapped
-						BUFFER=$(( BUFFER - 1 ))
-						OUTPUT="$( echo "$OUTPUT" | cut -b $WINDOWSTART-$BUFFER )"
+						buffer=$(( buffer - 1 ))
+						output="$( echo "$output" | cut -b $windowstart-$buffer )"
 					;;
 					*=?|*" 0")				# means: '=' and <anychar> at the end
-						BUFFER=$(( BUFFER - 2 ))
-						OUTPUT="$( echo "$OUTPUT" | cut -b $WINDOWSTART-$BUFFER )"
+						buffer=$(( buffer - 2 ))
+						output="$( echo "$output" | cut -b $windowstart-$buffer )"
 					;;
 					*=??)
-						BUFFER=$(( BUFFER - 3 ))
-						OUTPUT="$( echo "$OUTPUT" | cut -b $WINDOWSTART-$BUFFER )"
+						buffer=$(( buffer - 3 ))
+						output="$( echo "$output" | cut -b $windowstart-$buffer )"
 					;;
 				esac
 
-				printf '%s\r\n' "$OUTPUT="
-				LINE="$( echo "$LINE" | cut -b $(( BUFFER + 1 ))- )"	# idea: simply raise startcounter
-				BUFFER=$WRAP
+				printf '%s\r\n' "$output="
+				line="$( echo "$line" | cut -b $(( buffer + 1 ))- )"	# idea: simply raise startcounter
+				buffer=$wrap
 			fi
 		} done
 	} done

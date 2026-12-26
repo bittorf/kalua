@@ -2,67 +2,67 @@
 
 _pdf_filename ()
 {
-	local TYPE="$1"		# string: overview|labels|labels_overview|csv
-	local COUNT="$2"	# integer: 32
-	local NAME="$3"		# 1-Stunden-Tickets
+	local type="$1"		# string: overview|labels|labels_overview|csv
+	local count="$2"	# integer: 32
+	local name="$3"		# 1-Stunden-Tickets
 	local LANG="$4"		# fixme!
 
-	local FILENAME WORD EXTENSION
+	local filename word extension
 
-	case "$TYPE" in
+	case "$type" in
 		overview)
-			WORD="-$( _i18n get "$LANG" overview filename )"
-			EXTENSION="pdf"
+			word="-$( _i18n get "$LANG" overview filename )"
+			extension="pdf"
 		;;
 		labels)
-			WORD="-$( _i18n get "$LANG" labels filename )"
-			EXTENSION="pdf"
+			word="-$( _i18n get "$LANG" labels filename )"
+			extension="pdf"
 		;;
 		labels_overview)
-			WORD="-$( _i18n get "$LANG" labels_overview filename )"
-			EXTENSION="pdf"
+			word="-$( _i18n get "$LANG" labels_overview filename )"
+			extension="pdf"
 		;;
 		csv)
-			WORD="-Excel"		# no translation needed
-			EXTENSION="csv"
+			word="-Excel"		# no translation needed
+			extension="csv"
 		;;
 		*)
-			WORD=
-			EXTENSION="txt"
+			word=
+			extension="txt"
 		;;
 	esac
 
-	FILENAME="$( _i18n get "$LANG" wifi_system )-$( _weblogin metadata_locationname )-$( _system date humanreadable )-${COUNT}x${NAME}${WORD}.${EXTENSION}"
+	filename="$( _i18n get "$LANG" wifi_system )-$( _weblogin metadata_locationname )-$( _system date humanreadable )-${count}x${name}${word}.${extension}"
 
-	echo "$FILENAME" | sed	-e 's/ //g' \
+	echo "$filename" | sed	-e 's/ //g' \
 				-e 's/&acute;//g' \
 				-e 's/\\//g'			# strip spaces, "\" and replace ":" - fixme! is a hack
 }
 
 _pdf_output ()
 {
-	local METHOD="$1"			# a4digest|a4marker|a4marker_digest|a4test
-	local LIST_LOGIN_ID="$2"
-	local FUNC="pdf_output"
-	local TEMPFILE="/tmp/${FUNC}_${METHOD}_$$"
-	local FILEPART SIZE_BODY SIZE_HEADER
+	local method="$1"			# a4digest|a4marker|a4marker_digest|a4test
+	local list_login_id="$2"
+	local func="pdf_output"
+	local tempfile="/tmp/${func}_${method}_$$"
+	local filepart size_body size_header
 
-	_log it $FUNC daemon info "[START] generating A4-page ($METHOD) with these logins: '$( _sanitizer run "$LIST_LOGIN_ID" newlines2spaces )'"
+	_log it $func daemon info "[START] generating A4-page ($method) with these logins: '$( _sanitizer run "$list_login_id" newlines2spaces )'"
 
-	_pdf output_${METHOD}_body "$LIST_LOGIN_ID"		>$TEMPFILE.body
-	SIZE_BODY="$( _file size "$TEMPFILE.body" )"
+	_pdf output_${method}_body "$list_login_id"		>$tempfile.body
+	size_body="$( _file size "$tempfile.body" )"
 
-	_pdf output_header $SIZE_BODY				>$TEMPFILE.header
-	SIZE_HEADER="$( _file size "$TEMPFILE.header" )"
+	_pdf output_header $size_body				>$tempfile.header
+	size_header="$( _file size "$tempfile.header" )"
 
-	_pdf output_footer "$TEMPFILE.header" "$(( SIZE_BODY + SIZE_HEADER ))"	>$TEMPFILE.footer
+	_pdf output_footer "$tempfile.header" "$(( size_body + size_header ))"	>$tempfile.footer
 
-	for FILEPART in header body footer; do {
-		cat $TEMPFILE.$FILEPART
-		rm $TEMPFILE.$FILEPART
+	for filepart in header body footer; do {
+		cat $tempfile.$filepart
+		rm $tempfile.$filepart
 	} done
 
-	_log it $FUNC daemon info "[OK] generated PDF ($METHOD)"
+	_log it $func daemon info "[OK] generated PDF ($method)"
 }
 
 _pdf_output_a4test_body()
@@ -86,97 +86,98 @@ _pdf_output_a4test_body()
 
 _pdf_output_a4digest_body ()
 {
-	local LIST_LOGIN_ID="$1"
+	local y_font
+	local list_login_id="$1"
 
-	local FUNC="output_a4digest_body"
-	local MAXLINES=32			# then A4 is full
-	local FONTSIZE XY ID NAME
-	local Y=718
-	local Y_STEP=21
-	local Y_MARGIN=5
-	local YSTART=$Y
-	local RECORD=0
-	local ID
+	local func="output_a4digest_body"
+	local maxlines=32			# then A4 is full
+	local fontsize xy id NAME
+	local y=718
+	local y_step=21
+	local y_margin=5
+	local ystart=$y
+	local record=0
+	local id
 
-	local X0=25
-	local X1=35
-	local X2=160
-	local X3=170
-	local X4=250
-	local X5=260
-	local X6=470
-	local X7=480
-	local X8=570
+	local x0=25
+	local x1=35
+	local x2=160
+	local x3=170
+	local x4=250
+	local x5=260
+	local x6=470
+	local x7=480
+	local x8=570
 
-	FONTSIZE=24
+	fontsize=24
 	HOTELNAME="$( _weblogin metadata_locationname | sed 's/&acute;/ /g' )"		# FIXME! must decode to 'A-dach' = accent aigu
 
 	if [ ${#HOTELNAME} -lt 10 ]; then
-		XY="$(( 600 - ( 17 * ${#HOTELNAME}) )) 800"
+		xy="$(( 600 - ( 17 * ${#HOTELNAME}) )) 800"
 	else
-		XY="$(( 600 - ( 13 * ${#HOTELNAME}) )) 800"		# not exact, but works (proportional font!)
+		xy="$(( 600 - ( 13 * ${#HOTELNAME}) )) 800"		# not exact, but works (proportional font!)
 	fi
 
-	echo "BT $XY TD /F1 $FONTSIZE Tf ($HOTELNAME)Tj ET"
+	echo "BT $xy TD /F1 $fontsize Tf ($HOTELNAME)Tj ET"
 
-	for ID in $LIST_LOGIN_ID; do {				# fetch profilename from first ticket
-		eval $( _db user login show $ID "PROFILE_ID" )
+	for id in $list_login_id; do {				# fetch profilename from first ticket
+		eval $( _db user login show $id "PROFILE_ID" )
 		eval $( _db user profile show $PROFILE_ID "NAME" )
 		break
 	} done
 
-	XY="$X0 740"
-	FONTSIZE=8
-	echo "BT $XY TD /F1 $FONTSIZE Tf (Zeitpunkt der automatischen Generierung: $( _system date humanreadable pretty | sed "s/'//" ))Tj ET"
+	xy="$x0 740"
+	fontsize=8
+	echo "BT $xy TD /F1 $fontsize Tf (Zeitpunkt der automatischen Generierung: $( _system date humanreadable pretty | sed "s/'//" ))Tj ET"
 
-	FONTSIZE=18
+	fontsize=18
 
-	Y_FONT=$(( Y + Y_MARGIN - Y_STEP ))
+	y_font=$(( y + y_margin - y_step ))
 
 	cat <<EOF
-BT $X1 $Y_FONT TD /F1 $FONTSIZE Tf (Benutzername)Tj ET
-BT $X3 $Y_FONT TD /F1 $FONTSIZE Tf (Passwort)Tj ET
-BT $X5 $Y_FONT TD /F1 $FONTSIZE Tf (Zimmernummer/Gastname)Tj ET
-BT $X7 $Y_FONT TD /F1 $FONTSIZE Tf (Kommentar)Tj ET
+BT $x1 $y_font TD /F1 $fontsize Tf (Benutzername)Tj ET
+BT $x3 $y_font TD /F1 $fontsize Tf (Passwort)Tj ET
+BT $x5 $y_font TD /F1 $fontsize Tf (Zimmernummer/Gastname)Tj ET
+BT $x7 $y_font TD /F1 $fontsize Tf (Kommentar)Tj ET
 EOF
 
-	for ID in $LIST_LOGIN_ID; do {
+	for id in $list_login_id; do {
 
-		[ $RECORD -eq $MAXLINES ] && break
-		RECORD=$(( RECORD + 1 ))
+		[ $record -eq $maxlines ] && break
+		record=$(( record + 1 ))
 
-		Y=$(( Y - Y_STEP ))
-		Y_FONT=$(( Y + Y_MARGIN - Y_STEP ))
+		y=$(( y - y_step ))
+		y_font=$(( y + y_margin - y_step ))
 
-		eval $( _db user login show $ID "USERNAME PASSWORD COMMENT" )
+		eval $( _db user login show $id "USERNAME PASSWORD COMMENT" )
 
 				# username/password + horizontal_line
 		cat <<EOF
-BT $X1 $Y_FONT TD /F1 $FONTSIZE Tf ($USERNAME)Tj ET
-BT $X3 $Y_FONT TD /F1 $FONTSIZE Tf ($PASSWORD)Tj ET
-BT $X5 $Y_FONT TD /F1 $FONTSIZE Tf ($COMMENT)Tj ET
-$X0 $Y m $X8 $Y l S
+BT $x1 $y_font TD /F1 $fontsize Tf ($USERNAME)Tj ET
+BT $x3 $y_font TD /F1 $fontsize Tf ($PASSWORD)Tj ET
+BT $x5 $y_font TD /F1 $fontsize Tf ($COMMENT)Tj ET
+$x0 $y m $x8 $y l S
 EOF
 
 	} done
 
-	Y=$(( Y - Y_STEP ))
+	y=$(( y - y_step ))
 				# bottom/upper line + vertical lines
 	cat <<EOF
-$X0 $Y m $X8 $Y l S
-$X0 $YSTART m $X8 $YSTART l S
-$X0 $YSTART m $X0 $Y l S
-$X2 $YSTART m $X2 $Y l S
-$X4 $YSTART m $X4 $Y l S
-$X6 $YSTART m $X6 $Y l S
-$X8 $YSTART m $X8 $Y l S
+$x0 $y m $x8 $y l S
+$x0 $ystart m $x8 $ystart l S
+$x0 $ystart m $x0 $y l S
+$x2 $ystart m $x2 $y l S
+$x4 $ystart m $x4 $y l S
+$x6 $ystart m $x6 $y l S
+$x8 $ystart m $x8 $y l S
 EOF
 
-	FONTSIZE=24
-	XY="$X0 750"
-	echo "BT $XY TD /F1 $FONTSIZE Tf (WLAN-Benutzerliste: $NAME ($RECORD Stueck))Tj ET"
+	fontsize=24
+	xy="$x0 750"
+	echo "BT $xy TD /F1 $fontsize Tf (WLAN-Benutzerliste: $NAME ($record Stueck))Tj ET"
 
-	_log it $FUNC daemon info "[OK] $RECORD tickets"
+	_log it $func daemon info "[OK] $record tickets"
 }
 
 _pdf_output_header()				# http://www.gnupdf.org/Introduction_to_PDF
@@ -327,50 +328,50 @@ _pdf_output_a4marker_digest_body()
 	local head="WLAN-System $( _weblogin metadata_locationname ): Protokoll: 2 x 16 Etiketten - $( _system date humanreadable pretty | sed "s/'//" )"
 
 	local i=0
-	local X0=25			# left
-	local X8=570			# right
+	local x0=25			# left
+	local x8=570			# right
 	local xcenter=297
 	local marker_width=110
-	local x_marker_end_row1=$(( X0 + marker_width ))
+	local x_marker_end_row1=$(( x0 + marker_width ))
 	local x_marker_end_row2=$(( xcenter + marker_width ))
 	local text
 
-	local YSTART=815
-	local YSTEP=50
+	local ystart=815
+	local ystep=50
 
-	echo "$xcenter $YSTART m $xcenter 15 l S"		# fixme! use end-values of below loop for Y
-	echo "$x_marker_end_row1 $YSTART m $x_marker_end_row1 15 l S"
-	echo "$x_marker_end_row2 $YSTART m $x_marker_end_row2 15 l S"
-	echo "$X0 $YSTART m $X0 15 l S"
-	echo "$X8 $YSTART m $X8 15 l S"
+	echo "$xcenter $ystart m $xcenter 15 l S"		# fixme! use end-values of below loop for Y
+	echo "$x_marker_end_row1 $ystart m $x_marker_end_row1 15 l S"
+	echo "$x_marker_end_row2 $ystart m $x_marker_end_row2 15 l S"
+	echo "$x0 $ystart m $x0 15 l S"
+	echo "$x8 $ystart m $x8 15 l S"
 
-	while [ $YSTART -gt 0 ]; do {
+	while [ $ystart -gt 0 ]; do {
 
 		if [ $i -eq 0 ]; then
-			echo "BT $X0 $(( YSTART + 3 )) TD /F1 $fontsize Tf ($head)Tj ET"
+			echo "BT $x0 $(( ystart + 3 )) TD /F1 $fontsize Tf ($head)Tj ET"
 		else
 			fontsize=8
-			echo "BT $(( X0 + 20 )) $(( YSTART + 20 )) TD /F1 $fontsize Tf (Etikett $i)Tj ET"
-			echo "BT $(( xcenter + 20 )) $(( YSTART + 20 )) TD /F1 $fontsize Tf (Etikett $(( i + 16 )))Tj ET"
+			echo "BT $(( x0 + 20 )) $(( ystart + 20 )) TD /F1 $fontsize Tf (Etikett $i)Tj ET"
+			echo "BT $(( xcenter + 20 )) $(( ystart + 20 )) TD /F1 $fontsize Tf (Etikett $(( i + 16 )))Tj ET"
 			fontsize=6
 			text="Zimmernummer / Name des Gastes / Buchungscode"
-			echo "BT $(( x_marker_end_row1 + 5 )) $(( YSTART + 2 )) TD /F1 $fontsize Tf ($text)Tj ET"
-			echo "BT $(( x_marker_end_row2 + 5 )) $(( YSTART + 2 )) TD /F1 $fontsize Tf ($text)Tj ET"
+			echo "BT $(( x_marker_end_row1 + 5 )) $(( ystart + 2 )) TD /F1 $fontsize Tf ($text)Tj ET"
+			echo "BT $(( x_marker_end_row2 + 5 )) $(( ystart + 2 )) TD /F1 $fontsize Tf ($text)Tj ET"
 		fi
 
 		i=$(( i + 1 ))
-		echo "$X0 $YSTART m $X8 $YSTART l S"
-		YSTART=$(( YSTART - YSTEP ))
+		echo "$x0 $ystart m $x8 $ystart l S"
+		ystart=$(( ystart - ystep ))
 	} done
 }
 
 _pdf_output_a4marker_body()		# SENSE: fits for 2x32 labels 35.6x16.9mm L4732 "Zweckform" organised
 {					#        organised to 5 rows with 16 cols (center row leaves empty)
-	local FUNC='pdf_output_a4marker_body'
-	local LIST_LOGIN_ID="$1"
-	local FONTSIZE=18
+	local func='pdf_output_a4marker_body'
+	local list_login_id="$1"
+	local fontsize=18
 	local username_fontsize printertype
-	local NUMBER I N ID USERNAME PASSWORD XCOL1 XCOL2 XCOL3 XCOL4 XCOL5 YROW1 YROW2
+	local number i n id USERNAME PASSWORD xcol1 xcol2 xcol3 xcol4 xcol5 yrow1 yrow2
 
 	case "$CONFIG_PROFILE" in
 		liszt28*|schoeneck*)
@@ -386,13 +387,14 @@ _pdf_output_a4marker_body()		# SENSE: fits for 2x32 labels 35.6x16.9mm L4732 "Zw
 
 	tenth()		# SENSE: 123 -> 12.3
 	{
-		local VALUE="$1"
+		local value="$1"
 
-		echo "$(( VALUE / 10 )).$(( VALUE % 10 ))"
+		echo "$(( value / 10 )).$(( value % 10 ))"
 	}
 
 	xcol()			# pdf-coord-system starts in lower/left border with 0/0
 	{
+		local xoffset xstart
 		local xcolumn="$1"
 		local x
 
@@ -443,67 +445,67 @@ _pdf_output_a4marker_body()		# SENSE: fits for 2x32 labels 35.6x16.9mm L4732 "Zw
 		tenth $y
 	}
 
-	XCOL1=$( xcol 1 )
-	XCOL2=$( xcol 2 )
-	XCOL3=$( xcol 3 )
-	XCOL4=$( xcol 4 )
-	XCOL5=$( xcol 5 )
-	I=17			# counter for right yrow (increasing)
+	xcol1=$( xcol 1 )
+	xcol2=$( xcol 2 )
+	xcol3=$( xcol 3 )
+	xcol4=$( xcol 4 )
+	xcol5=$( xcol 5 )
+	i=17			# counter for right yrow (increasing)
 
-	for ID in $LIST_LOGIN_ID; do {
-		[ ${NUMBER:=0} -ge 32 ] && break	# FIXME! print several PDF's
-		NUMBER=$(( NUMBER + 1 ))
+	for id in $list_login_id; do {
+		[ ${number:=0} -ge 32 ] && break	# FIXME! print several PDF's
+		number=$(( number + 1 ))
 
-		if [ $NUMBER -gt 16 ]; then		# right yrow
-			I=$(( I - 1 ))
-			N=$I
+		if [ $number -gt 16 ]; then		# right yrow
+			i=$(( i - 1 ))
+			n=$i
 
-			XCOL1=$XCOL4
-			XCOL2=$XCOL5
+			xcol1=$xcol4
+			xcol2=$xcol5
 		else
-			N=$(( I - NUMBER ))		# left yrow
+			n=$(( i - number ))		# left yrow
 		fi
 
-		YROW1="$( yrow $N )"
-		YROW2="$( yrow $N nextline )"
+		yrow1="$( yrow $n )"
+		yrow2="$( yrow $n nextline )"
 
-		eval $( _db user login show $ID 'USERNAME PASSWORD' )
+		eval $( _db user login show $id 'USERNAME PASSWORD' )
 
 		if [ ${#USERNAME} -gt 12 ]; then	# fixme! make a generic function "fontsize,string,space()"
 			username_fontsize=12
 		else
-			username_fontsize="$FONTSIZE"
+			username_fontsize="$fontsize"
 		fi
 
-		bool_true 'system.@weblogin[0].pdf_labels_simple' && XCOL2="$XCOL1"	# no double print
+		bool_true 'system.@weblogin[0].pdf_labels_simple' && xcol2="$xcol1"	# no double print
 
 		cat <<EOF
-BT $XCOL1 $YROW1 TD /F1 $username_fontsize Tf ($USERNAME)Tj ET
-BT $XCOL1 $YROW2 TD /F1 $FONTSIZE Tf ($PASSWORD)Tj ET
-BT $XCOL2 $YROW1 TD /F1 $username_fontsize Tf ($USERNAME)Tj ET
-BT $XCOL2 $YROW2 TD /F1 $FONTSIZE Tf ($PASSWORD)Tj ET
+BT $xcol1 $yrow1 TD /F1 $username_fontsize Tf ($USERNAME)Tj ET
+BT $xcol1 $yrow2 TD /F1 $fontsize Tf ($PASSWORD)Tj ET
+BT $xcol2 $yrow1 TD /F1 $username_fontsize Tf ($USERNAME)Tj ET
+BT $xcol2 $yrow2 TD /F1 $fontsize Tf ($PASSWORD)Tj ET
 EOF
 
 	} done
 
-	FONTSIZE=12
-	YROW1=$( yrow 15 )
-	YROW2=$( yrow 15 nextline )
-	eval $( _db user login show $ID "PROFILE_ID" )
+	fontsize=12
+	yrow1=$( yrow 15 )
+	yrow2=$( yrow 15 nextline )
+	eval $( _db user login show $id "PROFILE_ID" )
 	eval $( _db user profile show $PROFILE_ID "NAME" )
 
 	cat <<EOF
-BT $XCOL3 $YROW1 TD /F1 $FONTSIZE Tf ($NUMBER x $NAME )Tj ET
-BT $XCOL3 $YROW2 TD /F1 $FONTSIZE Tf ($( _system date humanreadable pretty | sed "s/'//" ))Tj ET
+BT $xcol3 $yrow1 TD /F1 $fontsize Tf ($number x $NAME )Tj ET
+BT $xcol3 $yrow2 TD /F1 $fontsize Tf ($( _system date humanreadable pretty | sed "s/'//" ))Tj ET
 EOF
 
-	YROW1=$( yrow 2 )
-	YROW2=$( yrow 2 nextline )
+	yrow1=$( yrow 2 )
+	yrow2=$( yrow 2 nextline )
 
 	cat <<EOF
-BT $XCOL3 $YROW1 TD /F1 $FONTSIZE Tf (Standard-Etiketten)Tj ET
-BT $XCOL3 $YROW2 TD /F1 $FONTSIZE Tf ("Zweckform" L4732)Tj ET
+BT $xcol3 $yrow1 TD /F1 $fontsize Tf (Standard-Etiketten)Tj ET
+BT $xcol3 $yrow2 TD /F1 $fontsize Tf ("Zweckform" L4732)Tj ET
 EOF
 
-	_log it $FUNC daemon info "[OK] $NUMBER tickets"
+	_log it $func daemon info "[OK] $number tickets"
 }

@@ -458,8 +458,8 @@ _system_reboot_safe()				# fixme! maybe shutting down services like vpn, olsrd?
 		tail -n1 "$TMPDIR/ARCHIV_MONITORING" | grep -q ^'#' || {
 			_log it $funcname daemon info "send_alive_message was unsuccessful, backing up '$TMPDIR/ARCHIV_MONITORING'"
 
-			local LINENUMBER_LAST_SUCCESS="$( grep -n "^#" "$TMPDIR/ARCHIV_MONITORING" | tail -n1 | cut -d':' -f1 )"
-			sed -n "$(( LINENUMBER_LAST_SUCCESS + 1 )),\$p" "$TMPDIR/ARCHIV_MONITORING" >'/www/backup_archiv_node_data'
+			local linenumber_last_success="$( grep -n "^#" "$TMPDIR/ARCHIV_MONITORING" | tail -n1 | cut -d':' -f1 )"
+			sed -n "$(( linenumber_last_success + 1 )),\$p" "$TMPDIR/ARCHIV_MONITORING" >'/www/backup_archiv_node_data'
 		}
 	}
 
@@ -594,52 +594,52 @@ _system_flash_size()	# [kByte]
 
 _system_uptime()		# OUT1 = string
 {
-	local FORMAT="$1"	# string: plain|centisec|sec|min|hour|days|humanreadable|<value from dmesg>
-	local OPTION="$2"
-	local UPTIME FLOAT oldifs unixtime
+	local format="$1"	# string: plain|centisec|sec|min|hour|days|humanreadable|<value from dmesg>
+	local option="$2"
+	local uptime float oldifs unixtime
 
 	local oldifs="$IFS"
 	IFS='. '
-	read -r UPTIME FLOAT _ </proc/uptime		# reads integer = seconds
+	read -r uptime float _ </proc/uptime		# reads integer = seconds
 	IFS="$oldifs"
 
-	case "$FORMAT" in
+	case "$format" in
 		humanreadable)
-			UPTIME="$( _stopwatch seconds2humanreadable "$UPTIME" )"
+			uptime="$( _stopwatch seconds2humanreadable "$uptime" )"
 		;;
 		sec)
 			:
 		;;
 		min)
-			UPTIME=$(( UPTIME / 60 ))
+			uptime=$(( uptime / 60 ))
 		;;
 		h|hour|hours)
-			UPTIME=$(( UPTIME / 3600 ))
+			uptime=$(( uptime / 3600 ))
 		;;
 		days)
-			UPTIME=$(( UPTIME / 86400 ))
+			uptime=$(( uptime / 86400 ))
 		;;
 		centisec|centi)
-			UPTIME="${UPTIME}${FLOAT}"
+			uptime="${uptime}${float}"
 		;;
 		plain)
-			UPTIME="$UPTIME.$FLOAT"
+			uptime="$uptime.$float"
 		;;
 		[0-9]*)
 			# value given, e.g. from dmesg - so calculate real time
-			unixtime=$(( $( _system date unixtime ) - ( UPTIME - ${FORMAT%.*} ) ))
-			UPTIME="$( _system date unixtime2date "$unixtime" )"
+			unixtime=$(( $( _system date unixtime ) - ( uptime - ${format%.*} ) ))
+			uptime="$( _system date unixtime2date "$unixtime" )"
 		;;
 	esac
 
-	echo "${OPTION}$UPTIME"
+	echo "${option}$uptime"
 }
 
 _system_date()				# fixme! set a fixed path for the binary?
 {					# fixme! make a new class _date()?
-	local FORMAT="$1"
+	local format="$1"
 
-	case "$FORMAT" in
+	case "$format" in
 		humanreadable)
 			case "$2" in
 				'short')
@@ -666,40 +666,40 @@ _system_date()				# fixme! set a fixed path for the binary?
 			date -d @$2
 		;;
 		2unixtime)			# hwclock:               "Mon Nov  7 12:59:49 2016"
-			local DATE="$2"		# output of 'date', e.g. "Tue Mar  9 11:07:44 CET 2010"
+			local date="$2"		# output of 'date', e.g. "Tue Mar  9 11:07:44 CET 2010"
 						# TODO: uname -a: "5 Mon Apr 11 11:24:07 CEST 2011"
 						# TODO: uname -a: "1 So 4. Okt 13:34:39 CEST 2009"
 						# TODO: 2016-12-13T05:08:12+00:00
 
-			local MONTH DAY TIME ZONE YEAR HOUR MIN SEC oldifs
+			local month day time zone year hour min sec oldifs
 
-			read -r _ MONTH DAY TIME ZONE YEAR <<EOF
-$DATE
+			read -r _ month day time zone year <<EOF
+$date
 EOF
-			[ -z "$YEAR" ] && YEAR="$ZONE"		# ls -le '$file'
+			[ -z "$year" ] && year="$zone"		# ls -le '$file'
 
-			case "$MONTH" in
-				Jan|jan) MONTH=01 ;;
-				Feb|feb) MONTH=02 ;;
-				Mar|mar) MONTH=03 ;;
-				Apr|apr) MONTH=04 ;;
-				May|may) MONTH=05 ;;
-				Jun|jun) MONTH=06 ;;
-				Jul|jul) MONTH=07 ;;
-				Aug|aug) MONTH=08 ;;
-				Sep|sep) MONTH=09 ;;
-				Oct|oct) MONTH=10 ;;
-				Nov|nov) MONTH=11 ;;
-				Dec|dec) MONTH=12 ;;
+			case "$month" in
+				Jan|jan) month=01 ;;
+				Feb|feb) month=02 ;;
+				Mar|mar) month=03 ;;
+				Apr|apr) month=04 ;;
+				May|may) month=05 ;;
+				Jun|jun) month=06 ;;
+				Jul|jul) month=07 ;;
+				Aug|aug) month=08 ;;
+				Sep|sep) month=09 ;;
+				Oct|oct) month=10 ;;
+				Nov|nov) month=11 ;;
+				Dec|dec) month=12 ;;
 			esac
 
-			case "$DAY" in
-				[1-9]) DAY="0$DAY" ;;
+			case "$day" in
+				[1-9]) day="0$day" ;;
 			esac
 
-			oldifs="$IFS"; IFS=':'; explode $TIME; IFS="$oldifs"
-			HOUR="$1"; MIN="$2"; SEC="$3"
-			date --date "${YEAR}-${MONTH}-${DAY} ${HOUR:-00}:${MIN:-00}:${SEC:-00}" +%s
+			oldifs="$IFS"; IFS=':'; explode $time; IFS="$oldifs"
+			hour="$1"; min="$2"; sec="$3"
+			date --date "${year}-${month}-${day} ${hour:-00}:${min:-00}:${sec:-00}" +%s
 		;;
 		evalable)
 			date "+DATE=\"%b %d %H:%M:%S\""

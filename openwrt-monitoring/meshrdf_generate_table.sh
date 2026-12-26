@@ -631,6 +631,7 @@ echo >>$OUT "</tr>"
 
 hostname_sanitizer()
 {
+	local line
 	local nodenumber_translate="$1"
 	local file="$TMPDIR/function_hostnames_$NETWORK"
 	local database="/var/www/networks/$NETWORK/$NETWORK-hostnames.sh"
@@ -1120,42 +1121,42 @@ for FILE in $LIST_FILES LASTFILE; do {
 
 func_cell_cost2gw ()
 {
-	local VALUE="$1"
-	local NETWORK="$2"
-	local IP
+	local value="$1"
+	local network="$2"
+	local ip
 
-	if [ "$VALUE" = "10" ] || [ "$VALUE" = "1" ] || [ "$VALUE" = "1.00" ] || [ "$VALUE" = "0" ] || [ -z "$VALUE" -a "$NETWORK" = "rehungen" ]; then
+	if [ "$value" = "10" ] || [ "$value" = "1" ] || [ "$value" = "1.00" ] || [ "$value" = "0" ] || [ -z "$value" -a "$network" = "rehungen" ]; then
 
 		if [ "$PUBIP_SIMU" = "$PUBIP_REAL" ] || [ -z "$PUBIP_SIMU" ] ; then
-			IP="$PUBIP_REAL"
+			ip="$PUBIP_REAL"
 		else
-			IP="$PUBIP_SIMU/$PUBIP_REAL"
+			ip="$PUBIP_SIMU/$PUBIP_REAL"
 		fi
 
-		printf '%s' "<td bgcolor='lightblue' align='center'><a href='http://${IP:-IPv4}/' title='${IP:-109.73.30.34}'> ${VALUE:-IPv4} </a></td>"	# fixme!
+		printf '%s' "<td bgcolor='lightblue' align='center'><a href='http://${ip:-IPv4}/' title='${ip:-109.73.30.34}'> ${value:-IPv4} </a></td>"	# fixme!
 	else
-		case "$NETWORK-$VALUE" in
+		case "$network-$value" in
 			"rehungen-1.000")
-				printf '%s' "<td bgcolor='lime'> $VALUE </td>"
+				printf '%s' "<td bgcolor='lime'> $value </td>"
 			;;
 			"rehungen-0.100")
-				printf '%s' "<td bgcolor='green'> $VALUE </td>"
+				printf '%s' "<td bgcolor='green'> $value </td>"
 			;;
 			"rehungen-"|rehungen-1.*|rehungen-2.*)
-				printf '%s' "<td > $VALUE </td>"		# fixme! mcast_rate/cost!
+				printf '%s' "<td > $value </td>"		# fixme! mcast_rate/cost!
 			;;
 			"rehungen-"*)
-				printf '%s' "<td bgcolor=orange> $VALUE </td>"
+				printf '%s' "<td bgcolor=orange> $value </td>"
 			;;
 			*)
-				if test 2>/dev/null $VALUE -eq $VALUE; then
-					if [ $VALUE -gt 2000 ]; then
-						printf '%s' "<td bgcolor='crimson'> $VALUE </td>"
+				if test 2>/dev/null $value -eq $value; then
+					if [ $value -gt 2000 ]; then
+						printf '%s' "<td bgcolor='crimson'> $value </td>"
 					else
-						printf '%s' "<td> $VALUE </td>"
+						printf '%s' "<td> $value </td>"
 					fi
 				else
-					printf '%s' "<td> $VALUE </td>"
+					printf '%s' "<td> $value </td>"
 				fi
 			;;
 		esac
@@ -1164,9 +1165,9 @@ func_cell_cost2gw ()
 
 func_cell_wifimode ()
 {
-	local VALUE="$1"
-	local WIFIDRV="$2"
-	local COLOR=
+	local value="$1"
+	local wifidrv="$2"
+	local color=
 
 	[ "$HW" = "Pandaboard" ] && { printf '%s' "<td>&nbsp;</td>"; return 0; }    # fixme!
 
@@ -1194,39 +1195,39 @@ func_cell_wifimode ()
 #		esac
 #	else
 
-	case "$WIFIDRV" in
-		*24026*) COLOR="lightblue" ;;
-		*23885*) COLOR="khaki" ;;
-		*24107*) COLOR="lime" ;;
+	case "$wifidrv" in
+		*24026*) color="lightblue" ;;
+		*23885*) color="khaki" ;;
+		*24107*) color="lime" ;;
 	esac
 
 	case "$OLSRVER" in
-		*'2010-11-17'*) COLOR="pink" ;;
-		*'ff1.6.36'*) COLOR="crimson" ;;
+		*'2010-11-17'*) color="pink" ;;
+		*'ff1.6.36'*) color="crimson" ;;
 		*'0.5.6-r'*)
 			case "$OLSRVER" in
 				# https://lists.olsr.org/pipermail/olsr-users/2010-September/004179.html
 				# https://lists.olsr.org/pipermail/olsr-users/2010-September/004163.html
 				*'0.5.6-r1'*|*'0.5.6-r2'*|*'0.5.6-r3'*|*'0.5.6-r4'*|*'0.5.6-r5'*)
-					COLOR="crimson"
+					color="crimson"
 				;;
 			esac
 		;;
-		*'git_f73979c'*) COLOR="lightblue" ;;	# 2011-mar-23
+		*'git_f73979c'*) color="lightblue" ;;	# 2011-mar-23
 	esac
 
-	case "$WIFIDRV" in
-		*'adhocap'*) COLOR="yellow" ;;
+	case "$wifidrv" in
+		*'adhocap'*) color="yellow" ;;
 	esac
 
 	case "$NETWORK" in
 		liszt28)
 			case "$OLSRVER" in
 				*'0.9.6.1-git'*)
-					COLOR='lime'
+					color='lime'
 				;;
 				*)
-					COLOR='crimson'
+					color='crimson'
 				;;
 			esac
 		;;
@@ -1234,18 +1235,19 @@ func_cell_wifimode ()
 
 
 #		printf '%s' "<td title='$WIFIDRV $OLSRVER' nowrap bgcolor='$COLOR'>&nbsp;${OLSRVER}&nbsp;${VALUE}&nbsp;</td>"
-		printf '%s' "<td title='$WIFIDRV $OLSRVER' nowrap bgcolor='$COLOR'>${VALUE}</td>"
+		printf '%s' "<td title='$wifidrv $OLSRVER' nowrap bgcolor='$color'>${value}</td>"
 #	fi
 }
 
 func_cell_hostname ()
 {
+	local enforced_hostname stored_hostname
 	local HOSTNAME="$1"
-	local WIFIMAC="$2"
+	local wifimac="$2"
 	local MAIL="$3"
-	local FILE="../registrator/recent/$WIFIMAC"
+	local file="../registrator/recent/$wifimac"
 	local title bgcolor c1 c2
-	local SIMULATE_OK='true'
+	local simulate_ok='true'
 
 	[ -n "$MAIL" ] && {
 		MAIL="$( echo $MAIL | sed -e 's/@/ _(at)_/g' -e 's/\./ _DOT_ /g' )"
@@ -1265,10 +1267,10 @@ func_cell_hostname ()
 		stat --printf="%s" "$1"
 	}
 
-	if [ -e "$FILE" ]; then
-		if [ $( filesize_in_bytes "$FILE" ) -lt 910 ]; then
+	if [ -e "$file" ]; then
+		if [ $( filesize_in_bytes "$file" ) -lt 910 ]; then
 			bgcolor='yellow'
-			title="filesize: $( filesize_in_bytes "$FILE" )"
+			title="filesize: $( filesize_in_bytes "$file" )"
 		else
 			:
 			# bgcolor='green'
@@ -1276,7 +1278,7 @@ func_cell_hostname ()
 	else
 		[ "$NETWORK" = "gnm" ] || {
 			bgcolor="$COLOR_ORANGE"
-			title="datei $FILE existiert nicht?"
+			title="datei $file existiert nicht?"
 
 #			HOSTNAME="$(pwd)$FILE"
 		}
@@ -1303,9 +1305,9 @@ func_cell_hostname ()
 						return 1
 					;;
 					*)
-						[ -e "../settings/$WIFIMAC.hostname" ] || {	# autosafe for building mysettings.ipk
+						[ -e "../settings/$wifimac.hostname" ] || {	# autosafe for building mysettings.ipk
 							mkdir -p ../settings
-							echo "$HOSTNAME" >"../settings/$WIFIMAC.hostname"
+							echo "$HOSTNAME" >"../settings/$wifimac.hostname"
 						}						# FIXME! how to rewrite?
 					;;
 				esac
@@ -1330,36 +1332,36 @@ func_cell_hostname ()
 			esac
 		;;
 		*)
-			if [ -e "../settings/$WIFIMAC.hostname" ]; then
-				read HOSTNAME_ENFORCED <"../settings/$WIFIMAC.hostname"
+			if [ -e "../settings/$wifimac.hostname" ]; then
+				read enforced_hostname <"../settings/$wifimac.hostname"
 			else
-				HOSTNAME_ENFORCED=
+				enforced_hostname=
 			fi
 		;;
 	esac
 
-	if needs_better_name "$HOSTNAME" "$HOSTNAME_ENFORCED" ; then
+	if needs_better_name "$HOSTNAME" "$enforced_hostname" ; then
 			printf '%s' "<td nowrap bgcolor='$bgcolor' title='$title'>"
 			printf '%s' "<form action='' method='get'>"
 			printf '%s' "<input type='text' value='$HOSTNAME' name='FORM_HOSTNAME'>"
-			printf '%s' "<input type='hidden' name='FORM_HOSTNAME_SET' value='$WIFIMAC'>"
+			printf '%s' "<input type='hidden' name='FORM_HOSTNAME_SET' value='$wifimac'>"
 			printf '%s' "<input type='submit' value='OK'>"
 			printf '%s' "</form>"
 			printf '%s' "</td>"
 	else
-		[ -n "$HOSTNAME_ENFORCED" ] && {
-			[ "$HOSTNAME_ENFORCED" = "$HOSTNAME" ] || {
+		[ -n "$enforced_hostname" ] && {
+			[ "$enforced_hostname" = "$HOSTNAME" ] || {
 				case "$HOSTNAME" in
 					"$( echo "$PROFILE" | cut -d'_' -f1 )"*)	# hotello-K80_adhoc -> hotello-K80-adhoc/ap
-						HOSTNAME="$HOSTNAME_ENFORCED"
+						HOSTNAME="$enforced_hostname"
 					;;
 					*'-vhs'|'No'[0-9]*)
 						# use the enforced name and not the
 						# real hostname (e.g. ffweimar-vhs or No1975)
-						HOSTNAME="$HOSTNAME_ENFORCED"
+						HOSTNAME="$enforced_hostname"
 					;;
 					*)
-						HOSTNAME="enforced/settings: $HOSTNAME_ENFORCED&nbsp;(&larr;$HOSTNAME = real)"
+						HOSTNAME="enforced/settings: $enforced_hostname&nbsp;(&larr;$HOSTNAME = real)"
 					;;
 				esac
 
@@ -1403,16 +1405,16 @@ func_cell_hostname ()
 					'Haus1'*) bgcolor="$c1"; HOSTNAME_FOR_SORTING="01-$HOSTNAME";;
 				esac
 
-	                        SIMULATE_OK=
+	                        simulate_ok=
 			;;
 		esac
 
-		read STORED_HOSTNAME 2>/dev/null <"$TMPDIR/goodhostname_$WIFIMAC"
-		[ "$STORED_HOSTNAME" = "$HOSTNAME" -o ! -e "$TMPDIR/goodhostname_$WIFIMAC" ] || {
-			echo "$HOSTNAME" >"$TMPDIR/goodhostname_$WIFIMAC"
+		read stored_hostname 2>/dev/null <"$TMPDIR/goodhostname_$wifimac"
+		[ "$stored_hostname" = "$HOSTNAME" -o ! -e "$TMPDIR/goodhostname_$wifimac" ] || {
+			echo "$HOSTNAME" >"$TMPDIR/goodhostname_$wifimac"
 		}
 
-		[ -n "$SIMULATE_OK" ] && bgcolor=
+		[ -n "$simulate_ok" ] && bgcolor=
 		case "$HOSTNAME" in
 			*'vhsRaum'*)
 				printf '%s' "<td nowrap bgcolor='$bgcolor' title='$title'> $HOSTNAME - IP: $PUBIP_REAL</td>"
@@ -1426,14 +1428,15 @@ func_cell_hostname ()
 
 func_cell_disk_free ()
 {
-	local ARG1="${1:--1kb}"
+	local cell_has_content
+	local arg1="${1:--1kb}"
 	local usb_plugged_in="$2"
 	local crit_border=130
-	local USB OUT bgcolor
+	local usb out bgcolor
 
-	case "$ARG1" in
+	case "$arg1" in
 		*"usbstorage.free.kb"*)
-			USB="$( echo $ARG1 | sed -n 's/^.*usbstorage.free.kb:\([0-9]*\).*/\1/p' )"	# print numbers
+			usb="$( echo $arg1 | sed -n 's/^.*usbstorage.free.kb:\([0-9]*\).*/\1/p' )"	# print numbers
 			bgcolor="lime"
 		;;
 	esac
@@ -1441,60 +1444,60 @@ func_cell_disk_free ()
 	head_and_color()
 	{
 		local bgcolor="$1"
-		CELL_HAS_CONTENT="true"
+		cell_has_content="true"
 
 		if [ -n "$bgcolor" ]; then
-			printf '%s' "<td nowrap sorttable_customkey='$OUT' align='right'>"
+			printf '%s' "<td nowrap sorttable_customkey='$out' align='right'>"
 		else
-			printf '%s' "<td nowrap sorttable_customkey='$OUT' align='right' bgcolor='$bgcolor'>"
+			printf '%s' "<td nowrap sorttable_customkey='$out' align='right' bgcolor='$bgcolor'>"
 		fi
 	}
 
-	case "$ARG1" in
+	case "$arg1" in
 		*"flash.free.kb"*)
-			OUT="$( echo $ARG1 | sed -n 's/^.*flash.free.kb:\([0-9]*\).*/\1/p' )"		# print numbers
+			out="$( echo $arg1 | sed -n 's/^.*flash.free.kb:\([0-9]*\).*/\1/p' )"		# print numbers
 
-			case "$ARG1" in
+			case "$arg1" in
 				*'M'|*'MB')
-					OUT=$(( $OUT * 1024 ))
+					out=$(( $out * 1024 ))
 				;;
 				*'G'|*'GB')
-					OUT=$(( $OUT * 1024 * 1024 ))
+					out=$(( $out * 1024 * 1024 ))
 				;;
 			esac
 
-			if [ ${OUT:-0} -le $crit_border ]; then
+			if [ ${out:-0} -le $crit_border ]; then
 				head_and_color "crimson"
 
-				[ -n "$USB" ] && {
-					printf '%s' "$USB|"
+				[ -n "$usb" ] && {
+					printf '%s' "$usb|"
 				}
 
 				printf '%s' "<font color='red'><b>"
-				printf '%s' "$OUT"
+				printf '%s' "$out"
 				printf '%s' "</b></font>"
 
 			else
 				head_and_color "$bgcolor"
 
-				[ -n "$USB" ] && {
-					printf '%s' "$USB|"
+				[ -n "$usb" ] && {
+					printf '%s' "$usb|"
 				}
 
-				[ $OUT -lt $crit_border ] && {
+				[ $out -lt $crit_border ] && {
 					printf '%s' "<font color='red'><b>"
 				}
 
-				printf '%s' "$OUT"
+				printf '%s' "$out"
 
-				[ $OUT -lt $crit_border ] && {
+				[ $out -lt $crit_border ] && {
 					printf '%s' "</b></font>"
 				}
 			fi
 		;;
 	esac
 
-	case "$ARG1" in
+	case "$arg1" in
 		*".free."*)
 			:
 		;;
@@ -1503,19 +1506,19 @@ func_cell_disk_free ()
 		;;
 		*)	# old style, e.g. 324kb
 
-			OUT="$( echo $ARG1 | sed -n 's/\([0-9]*\)kb/\1/p' )"
+			out="$( echo $arg1 | sed -n 's/\([0-9]*\)kb/\1/p' )"
 
-			if [ $OUT -lt $crit_border ]; then
+			if [ $out -lt $crit_border ]; then
 				head_and_color "crimson"
 			else
 				head_and_color "blue"
 			fi
 
-			printf '%s' "$OUT"
+			printf '%s' "$out"
 		;;
 	esac
 
-	[ -n "$CELL_HAS_CONTENT" ] || {
+	[ -n "$cell_has_content" ] || {
 		printf '%s' "<td>&nbsp;"
 	}
 
@@ -1528,12 +1531,12 @@ func_cell_disk_free ()
 
 func_cell_uptime ()
 {
-	local UPTIME="$1"
-	local REBOOT_COUNT="$2"
+	local uptime="$1"
+	local reboot_count="$2"
 	local reboot_reason="$3"
 
 	local fwversion="${VERSION:-0}"
-	local STARTDATE="$( date -d @$(( $UNIXTIME_SCRIPTSTART - (${UPTIME:=0} * 3600) )) )"
+	local startdate="$( date -d @$(( $UNIXTIME_SCRIPTSTART - (${uptime:=0} * 3600) )) )"
 	local border_allowed_reboots=
 	local seconds_per_day=86400
 
@@ -1552,10 +1555,10 @@ func_cell_uptime ()
 		;;
 	esac
 
-	printf '%s' "<td align='right' sorttable_customkey='${REBOOT_COUNT:=0}'"
+	printf '%s' "<td align='right' sorttable_customkey='${reboot_count:=0}'"
 
-	if [ "${REBOOT_COUNT:=0}" -gt $border_allowed_reboots ]; then
-		if [ $REBOOT_COUNT -gt $(( $border_allowed_reboots * 10 )) ]; then
+	if [ "${reboot_count:=0}" -gt $border_allowed_reboots ]; then
+		if [ $reboot_count -gt $(( $border_allowed_reboots * 10 )) ]; then
 			printf '%s' " bgcolor='black'>"
 		else
 			printf '%s' " bgcolor='$COLOR_ORANGE'>"
@@ -1568,7 +1571,7 @@ func_cell_uptime ()
 		fi
 	fi
 
-	printf '%s' "<a href='#' title='$reboot_reason@$STARTDATE|${REBOOT_COUNT}_reboots!/border=$border_allowed_reboots'> $UPTIME </a></td>"
+	printf '%s' "<a href='#' title='$reboot_reason@$startdate|${reboot_count}_reboots!/border=$border_allowed_reboots'> $uptime </a></td>"
 }
 
 cell_wifi_uptime()
@@ -1601,16 +1604,16 @@ cell_wifi_uptime()
 
 func_cell_uptime_olsr ()
 {
-	local LAST_RESTART_TIME="$1"
-	local RESTART_COUNT="$2"	# off|5|batman off|batman 5
-	local BOX_UPTIME="$3"		# [hours]
+	local last_restart_time="$1"
+	local restart_count="$2"	# off|5|batman off|batman 5
+	local box_uptime="$3"		# [hours]
 
 	[ "$HW" = "Pandaboard" ] && { printf '%s' "<td>&nbsp;</td>"; return 0; }    # fixme!
 
-	case "$RESTART_COUNT" in
+	case "$restart_count" in
 		*off|batman*)
-			printf '%s' "<td align='center' bgcolor='lime' nowrap><small>$RESTART_COUNT</small></td>"
-			case "$RESTART_COUNT" in
+			printf '%s' "<td align='center' bgcolor='lime' nowrap><small>$restart_count</small></td>"
+			case "$restart_count" in
 				*off)
 					return 0
 				;;
@@ -1621,42 +1624,43 @@ func_cell_uptime_olsr ()
 		;;
 	esac
 
-	local BGCOLOR="crimson"
-	local UNIT="min"
-	local UNIXTIME_NOW="$UNIXTIME_SCRIPTSTART"
+	local bgcolor="crimson"
+	local unit="min"
+	local unixtime_now="$UNIXTIME_SCRIPTSTART"
 
-	local BOX_UPTIME_SEC="$(( ${BOX_UPTIME:=0} * 3600 ))"
-	local UPTIME_OLSR="$(( $UNIXTIME_NOW - ${LAST_RESTART_TIME:=0} ))"
+	local box_uptime_sec="$(( ${box_uptime:=0} * 3600 ))"
+	local uptime_olsr="$(( $unixtime_now - ${last_restart_time:=0} ))"
 
-	[ $UPTIME_OLSR -ge $BOX_UPTIME_SEC -o $UPTIME_OLSR -lt 0 ] && {
-		BGCOLOR=""
-		UPTIME_OLSR=$BOX_UPTIME_SEC
+	[ $uptime_olsr -ge $box_uptime_sec -o $uptime_olsr -lt 0 ] && {
+		bgcolor=""
+		uptime_olsr=$box_uptime_sec
 	}
 
-	UPTIME_OLSR=$(( $UPTIME_OLSR / 60 ))					#   [s] -> [min]
+	uptime_olsr=$(( $uptime_olsr / 60 ))					#   [s] -> [min]
 
-	[ $UPTIME_OLSR -gt 59 ] && {
-		BGCOLOR="#E0ACAC"				# blassrot
-		UPTIME_OLSR=$(( $UPTIME_OLSR / 60 ))		# [min] -> [h]
-		UNIT="h"
+	[ $uptime_olsr -gt 59 ] && {
+		bgcolor="#E0ACAC"				# blassrot
+		uptime_olsr=$(( $uptime_olsr / 60 ))		# [min] -> [h]
+		unit="h"
 	}
 
-	BGCOLOR="#E0ACAC"	# blassrot
+	bgcolor="#E0ACAC"	# blassrot
 
-	[ $UPTIME_OLSR -gt 480 ] && BGCOLOR=""
+	[ $uptime_olsr -gt 480 ] && bgcolor=""
 
 	local percent
 	local restart_per_day
 
 	restart_too_often()
 	{
-		local uptime_in_days=$(( $BOX_UPTIME / 24 * 3 ))
+		local restarts_per_day
+		local uptime_in_days=$(( $box_uptime / 24 * 3 ))
 		local border=$(( $uptime_in_days + 30 ))
 
 #		restarts_per_day="$(( $RESTART_COUNT / $uptime_in_days )).$(( $RESTART_COUNT % $uptime_in_days ))"
 		restarts_per_day="3"
 
-		percent=$(( $RESTART_COUNT * 100 ))
+		percent=$(( $restart_count * 100 ))
 		percent=$(( $percent / $border ))
 
 		if [ $percent -gt 99 ]; then
@@ -1668,23 +1672,23 @@ func_cell_uptime_olsr ()
 
 	content()
 	{
-		echo "$UPTIME_OLSR$UNIT&nbsp;($RESTART_COUNT=${percent}%)"
+		echo "$uptime_olsr$unit&nbsp;($restart_count=${percent}%)"
 	}
 
 	if restart_too_often ; then
 
-		printf '%s' "<td bgcolor='crimson' title='olsrd-restarts:$RESTART_COUNT' align='right'>$( content )</td>"
+		printf '%s' "<td bgcolor='crimson' title='olsrd-restarts:$restart_count' align='right'>$( content )</td>"
 	else
 		# keep calm when >12h
-		[ $UPTIME_OLSR -ge 12 ] && RESTART_COUNT=0
+		[ $uptime_olsr -ge 12 ] && restart_count=0
 
-		case "$RESTART_COUNT" in
+		case "$restart_count" in
 			0|1)
-				BGCOLOR="lime"
-				printf '%s' "<td bgcolor='$BGCOLOR' title='olsrd-restarts:$RESTART_COUNT' align='center'><small>ok</small></td>"
+				bgcolor="lime"
+				printf '%s' "<td bgcolor='$bgcolor' title='olsrd-restarts:$restart_count' align='center'><small>ok</small></td>"
 			;;
 			*)
-				printf '%s' "<td bgcolor='$BGCOLOR' title='olsrd-restarts:$RESTART_COUNT' align='right'>$( content )</td>"
+				printf '%s' "<td bgcolor='$bgcolor' title='olsrd-restarts:$restart_count' align='right'>$( content )</td>"
 			;;
 		esac
 	fi
@@ -1792,29 +1796,30 @@ cell_olsr_wifi_out()
 
 func_cell_noise ()
 {
-	local NOISE="$1"
-	local SENS="$2"
-	local BGCOLOR
+	local noise="$1"
+	local sens="$2"
+	local bgcolor
 
 	[ "$HW" = "Pandaboard" ] && { printf '%s' "<td>&nbsp;</td>"; return 0; }    # fixme!
 
-	if [ ${NOISE:--100} -gt -85 -a "$NOISE" != "0" ] ; then			# means lower than -85 (bad!)
+	if [ ${noise:--100} -gt -85 -a "$noise" != "0" ] ; then			# means lower than -85 (bad!)
 
-		if [ "$SENS" = "1,nonwifi,user" ]; then
+		if [ "$sens" = "1,nonwifi,user" ]; then
 			
-			BGCOLOR="$COLOR_LOWRED"
+			bgcolor="$COLOR_LOWRED"
 		else
-			BGCOLOR="crimson"
+			bgcolor="crimson"
 		fi
 
-		printf '%s' "<td bgcolor='$BGCOLOR' nowrap>${NOISE:--100}</td>"
+		printf '%s' "<td bgcolor='$bgcolor' nowrap>${noise:--100}</td>"
 	else
-		printf '%s' "<td nowrap>${NOISE:--}</td>"
+		printf '%s' "<td nowrap>${noise:--}</td>"
 	fi
 }
 
 func_cell_nexthop()
 {
+	local global_dotfile
 	local nexthop="$1"
 	local inet_offer="$2"
 	local nexthop_temp
@@ -1941,8 +1946,8 @@ func_cell_nexthop()
 			}
 		} done
 
-		[ -z "$GLOBAL_DOTFILE" ] && {
-			GLOBAL_DOTFILE='true'
+		[ -z "$global_dotfile" ] && {
+			global_dotfile='true'
 			echo  >"$DOTFILE" "digraph $NETWORK"
 			echo >>"$DOTFILE" "{"
 			echo >>"$DOTFILE" "	aKellerZimmerEDV [shape=\"box\", color=\"blue\"];"
@@ -2057,16 +2062,17 @@ cell_cost2nexthop()
 
 func_cell_nexthop_effective()		# and tx(nexthop)
 {
-	local NEXTHOP="$1"
-	local OPTIMIZE_NEIGH="$2"
-	local OPTIMIZE_NLQ="$3"
-	local NETWORK="$4"
-	local BGCOLOR=""
+	local mrate
+	local nexthop="$1"
+	local optimize_neigh="$2"
+	local optimize_nlq="$3"
+	local network="$4"
+	local bgcolor=""
 
 	# ~ 422 : 10.63.42.1 : 10.63.167.65 : COST : 2.123 : 1.234 : 1.678 : 1 : 12 : 5.5 : n
 	local all devtype nodeid localip remoteip unit lq nlq qboth metric txrate txthroughput system
 
-	all="$( echo $NEIGH | sed 's/[~=-]/\n&/g' | grep ^.${NEXTHOP}: | sed 's/[:]/ /g' | sed 's/[~=-]/& /' )"
+	all="$( echo $NEIGH | sed 's/[~=-]/\n&/g' | grep ^.${nexthop}: | sed 's/[:]/ /g' | sed 's/[~=-]/& /' )"
 	set -- ${all:-unset}
 
 	txrate="${10}"
@@ -2075,7 +2081,7 @@ func_cell_nexthop_effective()		# and tx(nexthop)
 	qboth="$8"
 
 	if [ -n "$txrate" -a "$txrate" != "0" ]; then
-		NEXTHOP="${txthroughput}"
+		nexthop="${txthroughput}"
 
 		case "$txrate" in
 			0*)
@@ -2128,39 +2134,39 @@ func_cell_nexthop_effective()		# and tx(nexthop)
 			;;
 		esac
 	else
-		NEXTHOP=
+		nexthop=
 	fi
 
 
-	case "$NETWORK-$NEXTHOP" in
+	case "$network-$nexthop" in
 		rehungen-0)
-			NEXTHOP="bb"
-			BGCOLOR="lime"
+			nexthop="bb"
+			bgcolor="lime"
 		;;
 		rehungen-2)
-			NEXTHOP="KG-1"
-			BGCOLOR="green"
+			nexthop="KG-1"
+			bgcolor="green"
 		;;
 		rehungen-60)
-			NEXTHOP="KG-2"
-			BGCOLOR="green"
+			nexthop="KG-2"
+			bgcolor="green"
 		;;
 		rehungen-61)
-			NEXTHOP="PUPP"
-			BGCOLOR="green"
+			nexthop="PUPP"
+			bgcolor="green"
 		;;
 		ejbw-0)
-			NEXTHOP="J2"
-			BGCOLOR='green'
+			nexthop="J2"
+			bgcolor='green'
 		;;
 	esac
 
-	if [ "xx" = "x${OPTIMIZE_NEIGH}${OPTIMIZE_NLQ}x" ]; then
-		printf '%s' "<td align='right' bgcolor='$BGCOLOR'> $NEXTHOP </td>"
+	if [ "xx" = "x${optimize_neigh}${optimize_nlq}x" ]; then
+		printf '%s' "<td align='right' bgcolor='$bgcolor'> $nexthop </td>"
 	else
-		printf '%s' "<!-- OPTIMIZE_NEIGH: $OPTIMIZE_NEIGH -->"
-		printf '%s' "<td align='right' bgcolor='$BGCOLOR'><a href='#' "
-		printf '%s' "title='optimize&nbsp;2neigh:${OPTIMIZE_NEIGH:=best_wifi}&nbsp;2nlq:${OPTIMIZE_NLQ:=default}'>$NEXTHOP</a></td>"
+		printf '%s' "<!-- OPTIMIZE_NEIGH: $optimize_neigh -->"
+		printf '%s' "<td align='right' bgcolor='$bgcolor'><a href='#' "
+		printf '%s' "title='optimize&nbsp;2neigh:${optimize_neigh:=best_wifi}&nbsp;2nlq:${optimize_nlq:=default}'>$nexthop</a></td>"
 	fi
 
 
@@ -2193,29 +2199,29 @@ func_cell_nexthop_effective()		# and tx(nexthop)
 
 func_cell_load ()
 {
-	local LOAD="$1"
-	local BGCOLOR
+	local load="$1"
+	local bgcolor
 
-	LOAD="$( echo ${LOAD:=0} | sed -ne 's/\.//' -e 's/^[0]*\([0-9]*\)/\1/p' )"
+	load="$( echo ${load:=0} | sed -ne 's/\.//' -e 's/^[0]*\([0-9]*\)/\1/p' )"
 	
-	[ ${LOAD:=0} -gt  60 ] && BGCOLOR="#E0ACAC"
-	[ $LOAD      -gt  90 ] && BGCOLOR="crimson"
+	[ ${load:=0} -gt  60 ] && bgcolor="#E0ACAC"
+	[ $load      -gt  90 ] && bgcolor="crimson"
 
-	if [ "$LOAD" -lt 100 ] ; then			# use awk-printf?
+	if [ "$load" -lt 100 ] ; then			# use awk-printf?
 
-		if [ "$LOAD" -lt 10 ]; then
+		if [ "$load" -lt 10 ]; then
 
-			LOAD="0.0$LOAD"					#    2 ->  0.02
+			load="0.0$load"					#    2 ->  0.02
 		else
-			LOAD="0.$LOAD"					#   12 ->  0.12
+			load="0.$load"					#   12 ->  0.12
 		fi
 	else
-		LOAD="$(( $LOAD / 100 )).$(( $LOAD % 100 ))"	# 1912 -> 19.12 | 912 ->  9.12
+		load="$(( $load / 100 )).$(( $load % 100 ))"	# 1912 -> 19.12 | 912 ->  9.12
 	fi
 
-	LOAD="<small>${LOAD%.*}.</small>${LOAD#*.}"
+	load="<small>${load%.*}.</small>${load#*.}"
 
-	printf '%s' "<td bgcolor='$BGCOLOR' align='right'> $LOAD </td>"
+	printf '%s' "<td bgcolor='$bgcolor' align='right'> $load </td>"
 }
 
 cell_database()
@@ -2240,21 +2246,21 @@ cell_database()
 _cell_firmwareversion_humanreadable()
 {
 	local update="$1"	# e.g. 'testing.Standard,kalua' or 'testing' or '0'
-	local FWVERSION="$2"
+	local fwversion="$2"
 	local openwrt_rev="$3"
 	local secret="$4"	# builtin_secret / hex
-	local TIME="$(( $UNIXTIME_SCRIPTSTART / 86400 ))"		# days
-	local file_json prime_product prime_factor2 mainstream UPDATE= usecase= OUT=
+	local time="$(( $UNIXTIME_SCRIPTSTART / 86400 ))"		# days
+	local file_json prime_product prime_factor2 mainstream update_str= usecase= out=
 
 	case "$update" in
 		*'.'*)
-			UPDATE="$(  echo "$update" | cut -d'.' -f1 )"
+			update_str="$(  echo "$update" | cut -d'.' -f1 )"
 			usecase="$( echo "$update" | cut -d'.' -f2 )"
 
 			echo "USECASE='$usecase'; HARDWARE='$HW'; WIFIMAC='$WIFIMAC'; OPENWRT_REV='$openwrt_rev';" >>"$USECASE_FILE"
 		;;
 		*)
-			UPDATE="$update"
+			update_str="$update"
 		;;
 	esac
 
@@ -2273,9 +2279,9 @@ _cell_firmwareversion_humanreadable()
 
 	# CODE_PROOF_OF_BOOT:
 	[ -n "$secret" ] && {
-		UPDATE="$(  echo "$update" | cut -d'.' -f1 )"		# e.g. testing
+		update_str="$(  echo "$update" | cut -d'.' -f1 )"		# e.g. testing
 		usecase="$( echo "$update" | cut -d'.' -f2 )"
-		file_json="../firmware/models/$HW/$UPDATE/$usecase/info.json"
+		file_json="../firmware/models/$HW/$update_str/$usecase/info.json"
 
 		is_prime()
 		{
@@ -2298,26 +2304,26 @@ _cell_firmwareversion_humanreadable()
 		awk -v UNIXTIME="$1" 'BEGIN { print strftime("%c", UNIXTIME) }'
 	}
 
-	if   [ -n "$( echo "$FWVERSION" | sed 's/[0-9]//g' )" ]; then
-		OUT="$FWVERSION"
+	if   [ -n "$( echo "$fwversion" | sed 's/[0-9]//g' )" ]; then
+		out="$fwversion"
 
-	elif [ -z "$FWVERSION" ] || [ "$FWVERSION" = "0" ]; then
-		OUT="?"
+	elif [ -z "$fwversion" ] || [ "$fwversion" = "0" ]; then
+		out="?"
 	else
-		OUT="$(( $FWVERSION / 24 ))"
-		OUT="$(( $TIME - $OUT ))"
+		out="$(( $fwversion / 24 ))"
+		out="$(( $time - $out ))"
 
-		if [ "$OUT" = "0" ]; then
-			OUT="$( unixtime2date $(( $FWVERSION * 3600 )) )"
+		if [ "$out" = "0" ]; then
+			out="$( unixtime2date $(( $fwversion * 3600 )) )"
 		else
-			OUT="${OUT}&nbsp;d"
+			out="${out}&nbsp;d"
 		fi
 	fi
 
-	local color="$( func_update2color $UPDATE )"
-	[ "$TARBALL_TIME" = "$FWVERSION" ] && color='lime'
-	[ "$FWVERSION" = '392973' ] && color='crimson'
-	[ "$mainstream" = 'true' ] || OUT="${OUT}&deg;"
+	local color="$( func_update2color $update_str )"
+	[ "$TARBALL_TIME" = "$fwversion" ] && color='lime'
+	[ "$fwversion" = '392973' ] && color='crimson'
+	[ "$mainstream" = 'true' ] || out="${out}&deg;"
 
 # debug: which host does not send data:
 # 
@@ -2328,7 +2334,7 @@ _cell_firmwareversion_humanreadable()
 #		color='crimson'
 #	fi
 
-	printf '%s' "<td bgcolor='$color' align='center' title='m:$MAC:$WIFIMAC:$VERSION.$UPDATE:$usecase' sorttable_customkey='$FWVERSION' nowrap>$OUT</td>"
+	printf '%s' "<td bgcolor='$color' align='center' title='m:$MAC:$WIFIMAC:$VERSION.$update_str:$usecase' sorttable_customkey='$fwversion' nowrap>$out</td>"
 }
 
 hostname_from_monitoring_sanitized()	# used for send_mail_telegram() and related
@@ -2673,10 +2679,11 @@ seconds2humanreadable()
 
 _cell_lastseen()
 {
-	local LASTSEEN="$1"
-	local HUMANTIME="$2"
+	local error_time
+	local lastseen="$1"
+	local humantime="$2"
 	local inet_offer="$3"
-	local OPTION=' title='
+	local option=' title='
 	local smsfile sms_timestamp sms_time sms_number bgcolor border hour
 	local smsfile="../settings/${WIFIMAC}"
 	local smsfile_kasse1="../settings/0a40cf496b01"
@@ -2699,7 +2706,7 @@ _cell_lastseen()
 
 	printf '%s' "<td align='left'"
 
-	if [ $LASTSEEN -gt $border ]; then
+	if [ $lastseen -gt $border ]; then
 		[ -e "$mailmarker" ] && {
 			MAIL_AGE=$(( UNIXTIME_SCRIPTSTART - $( date +%s -r "$mailmarker" ) ))	# [sec]
 
@@ -2707,10 +2714,10 @@ _cell_lastseen()
 				# TODO: preserve first errortime?
 				rm -f "$mailmarker"	# enforce resend
 
-				ERROR_TIME="$( date +%s -r "recent/$WIFIMAC" )"		# last send
-				ERROR_TIME=$(( UNIXTIME_SCRIPTSTART - ERROR_TIME ))	# [sec]
-				ERROR_TIME="$( seconds2humanreadable "$ERROR_TIME" )"
-				subject_add="(Erinnerung: gestoert seit $ERROR_TIME)"
+				error_time="$( date +%s -r "recent/$WIFIMAC" )"		# last send
+				error_time=$(( UNIXTIME_SCRIPTSTART - error_time ))	# [sec]
+				error_time="$( seconds2humanreadable "$error_time" )"
+				subject_add="(Erinnerung: gestoert seit $error_time)"
 			}
 		}
 
@@ -2786,7 +2793,7 @@ _cell_lastseen()
 
 							/var/www/scripts/send_sms.sh \
 								liszt28 "$WIFIMAC" \
-								"Geraet tot: $NETWORK host: $HOSTNAME border: $border lastseen: $LASTSEEN call: 545347 $append" >/dev/null && touch "${smsfile}.feedback"
+								"Geraet tot: $NETWORK host: $HOSTNAME border: $border lastseen: $lastseen call: 545347 $append" >/dev/null && touch "${smsfile}.feedback"
 						;;
 						*)
 #							logger -s "will not send sms, no guest in hour '$hour' there from 19...6 o'clock"
@@ -2803,7 +2810,7 @@ _cell_lastseen()
 			;;
 		esac
 
-		printf '%s' " bgcolor='$bgcolor' title='MISS ${sms_number:-no_number}:$sms_time min ago, seit: ${LASTSEEN_ORIGINAL}h/$HUMANTIME'"
+		printf '%s' " bgcolor='$bgcolor' title='MISS ${sms_number:-no_number}:$sms_time min ago, seit: ${LASTSEEN_ORIGINAL}h/$humantime'"
 		echo >>"${FILE_FAILURE_OVERVIEW}.tmp" "$WIFIMAC $HOSTNAME (node: $NODE)"
 	else
 		[ -e "$mailmarker" ] && {
@@ -2890,11 +2897,11 @@ _cell_lastseen()
 #		;;
 #	esac
 
-	printf '%s' " sorttable_customkey='$LAST_UPDATE_UNIXTIME'>$LASTSEEN</td>"
+	printf '%s' " sorttable_customkey='$LAST_UPDATE_UNIXTIME'>$lastseen</td>"
 
-	if   [ $LASTSEEN -gt 98 ]; then
+	if   [ $lastseen -gt 98 ]; then
 		NODE_LOST=$(( $NODE_LOST + 1 ))
-	elif [ $LASTSEEN -gt 2 ]; then
+	elif [ $lastseen -gt 2 ]; then
 		NODE_WEAK=$(( $NODE_WEAK + 1 ))
 	else
 		NODE_GOOD=$(( $NODE_GOOD + 1 ))
@@ -2955,88 +2962,88 @@ _cell_sensitivity()
 
 _cell_txpower ()
 {
-	local TXPOWER="${1:-0}"
+	local txpower="${1:-0}"
 	
 	printf '%s' "<td align='right' "
 
-	[ "$TXPOWER" -gt 50 ] && printf '%s' "bgcolor='$COLOR_LOWRED'"
+	[ "$txpower" -gt 50 ] && printf '%s' "bgcolor='$COLOR_LOWRED'"
 
-	printf '%s' "> $TXPOWER </td>"
+	printf '%s' "> $txpower </td>"
 }
 
 _cell_signal ()
 {
-	local RSSI="$1"
-	local WIFIMODE="$2"		# ap|adhoc|client
-	local BGCOLOR
+	local rssi="$1"
+	local wifimode="$2"		# ap|adhoc|client
+	local bgcolor
 
-	case "$WIFIMODE" in
+	case "$wifimode" in
 		adhoc)
-			[ ${RSSI:--50} -lt -81 ] && BGCOLOR="$COLOR_LOWRED"
+			[ ${rssi:--50} -lt -81 ] && bgcolor="$COLOR_LOWRED"
 		;;
 		*)
-			[ ${RSSI:-0} -lt 0 ] && BGCOLOR="$COLOR_GOOD_GREEN"
+			[ ${rssi:-0} -lt 0 ] && bgcolor="$COLOR_GOOD_GREEN"
 		;;
 	esac
 
 #	printf '%s' "<!-- JAAA '$RSSI' '$WIFIMODE' '$BGCOLOR' -->"
 	printf '%s' "<td"
 
-	[ -n "$BGCOLOR" ] && printf '%s' " bgcolor='$BGCOLOR'"
+	[ -n "$bgcolor" ] && printf '%s' " bgcolor='$bgcolor'"
 
-	printf '%s' " nowrap>${RSSI:--}</td>"
+	printf '%s' " nowrap>${rssi:--}</td>"
 }
 
 func_cell_pfilter ()
 {
-	local PFILTER="$1"
+	local pfilter="$1"
 
-	case "$PFILTER" in
+	case "$pfilter" in
 		*'FREE'*|*'OOPS0'*|*'olsrign'*)
-			printf '%s' "<td nowrap bgcolor=crimson> $PFILTER </td>"
+			printf '%s' "<td nowrap bgcolor=crimson> $pfilter </td>"
 		;;
 		*'noNAT'*)
-			printf '%s' "<td nowrap bgcolor=lime> $PFILTER </td>"
+			printf '%s' "<td nowrap bgcolor=lime> $pfilter </td>"
 		;;
 		'HNA'*)
-			printf '%s' "<td nowrap bgcolor=lime> $PFILTER </td>"
+			printf '%s' "<td nowrap bgcolor=lime> $pfilter </td>"
 		;;
 		'loss'*)
-			case "$PFILTER" in
+			case "$pfilter" in
 				'loss0.0.0'*)
-					printf '%s' "<td nowrap bgcolor=green> $PFILTER </td>"
+					printf '%s' "<td nowrap bgcolor=green> $pfilter </td>"
 				;;
 				*)
-					  if echo "$PFILTER" | grep -Fq  ".0 olsrign" ; then
+					  if echo "$pfilter" | grep -Fq  ".0 olsrign" ; then
 
-						printf '%s' "<td nowrap bgcolor=green> $PFILTER </td>"
+						printf '%s' "<td nowrap bgcolor=green> $pfilter </td>"
 
-					elif echo "$PFILTER" | grep -Fq ".10 olsrign" ; then
+					elif echo "$pfilter" | grep -Fq ".10 olsrign" ; then
 
-						printf '%s' "<td nowrap bgcolor=green> $PFILTER </td>"
+						printf '%s' "<td nowrap bgcolor=green> $pfilter </td>"
 					else
-						printf '%s' "<td nowrap bgcolor=orange> $PFILTER </td>"
+						printf '%s' "<td nowrap bgcolor=orange> $pfilter </td>"
 					fi
 				;;
 			esac
 		;;
 		*)
-			printf '%s' "<td nowrap> ${PFILTER:--}</td>"
+			printf '%s' "<td nowrap> ${pfilter:--}</td>"
 		;;
 	esac
 }	
 
 _cell_profile ()
 {
-	local PROFILE="$1"
-	local WIFIMODE="$2"
-	local BSSID="$3"
+	local profile="$1"
+	local wifimode="$2"
+	local bssid="$3"
 
 	[ "$HW" = "Pandaboard" ] && { printf '%s' "<td>&nbsp;</td>"; return 0; }    # fixme!
 
-	case "$PROFILE" in
+	case "$profile" in
 		"$NETWORK"*)
-			PROFILE="$( echo $PROFILE | sed "s/${NETWORK}_//" )"
+			profile="$( echo $profile | sed "s/${NETWORK}_//" )"
 		;;
 	esac
 
@@ -3044,7 +3051,7 @@ _cell_profile ()
 
 #	case "$WIFIMODE" in
 #		adhoc|hybrid)
-			printf '%s' "<a href='#' title='BSSID=\"$BSSID\"'>$PROFILE</a>"
+			printf '%s' "<a href='#' title='BSSID=\"$bssid\"'>$profile</a>"
 #		;;
 #		*)
 #			printf '%s' "$PROFILE"
@@ -3074,21 +3081,21 @@ global_wired_neigh_color()
 
 _cell_wired_neighs ()
 {
-	local NEIGHS="$1"
-	local NETWORK="$2"
+	local neighs="$1"
+	local network="$2"
 	local sorted_neighs="$3"
 
-	local BGCOLOR append
+	local bgcolor append
 
-	  if [ "$NEIGHS" = "-1" ]; then
+	  if [ "$neighs" = "-1" ]; then
 
-		BGCOLOR="$COLOR_LOWRED"
+		bgcolor="$COLOR_LOWRED"
 
-	elif [ "$NETWORK" = "rehungen" -a "$NEIGHS" = "0" ]; then
+	elif [ "$network" = "rehungen" -a "$neighs" = "0" ]; then
 
-		BGCOLOR="$COLOR_LOWRED"
+		bgcolor="$COLOR_LOWRED"
 	else
-		BGCOLOR=
+		bgcolor=
 	fi
 
 	[ -n "$sorted_neighs" ] && {
@@ -3100,36 +3107,36 @@ _cell_wired_neighs ()
 				local color
 				color="$( echo "$sorted_neighs" | cut -d'.' -f3 )"
 				color="$( printf "%X\n" "$color" )"
-				BGCOLOR="$( global_wired_neigh_color "$color" )"
+				bgcolor="$( global_wired_neigh_color "$color" )"
 			;;
 		esac
 	}
 
-	printf '%s' "<td bgcolor='$BGCOLOR' align='center'>${append}${NEIGHS}</td>"
+	printf '%s' "<td bgcolor='$bgcolor' align='center'>${append}${neighs}</td>"
 }
 
 _cell_mrate ()
 {
-	local MRATE="$1"
-	local WIFIMODE="$2"
-	local NETWORK="$3"
-	local BGCOLOR=
+	local mrate="$1"
+	local wifimode="$2"
+	local network="$3"
+	local bgcolor=
 
 	[ "$HW" = "Pandaboard" ] && { printf '%s' "<td>&nbsp;</td>"; return 0; }    # fixme!
 
-	case "$WIFIMODE" in
+	case "$wifimode" in
 		ap|client)
-			[ "$MRATE" != "auto" ] && BGCOLOR='crimson'
+			[ "$mrate" != "auto" ] && bgcolor='crimson'
 		;;
 		*)
-			case $NETWORK in
+			case $network in
 				rehungen)
-					case $MRATE in
+					case $mrate in
 						12)
-							BGCOLOR='green'
+							bgcolor='green'
 						;;
 						9)
-							BGCOLOR="brown"		
+							bgcolor="brown"		
 						;;
 					esac
 				;;
@@ -3137,12 +3144,13 @@ _cell_mrate ()
 		;;
 	esac
 
-	printf '%s' "<td BGCOLOR='$BGCOLOR' align='center'> $MRATE </td>"
+	printf '%s' "<td BGCOLOR='$bgcolor' align='center'> $mrate </td>"
 }
 
 
 _cell_switch()
 {
+	local name
 	local plugs="$1"
 	local cost2gw="$2"
 	local hardware="$3"
@@ -3664,12 +3672,12 @@ cell_essid()
 		esac
 	}
 
-	local symbol_Nary_times='&#x00d7;'
+	local symbol_nary_times='&#x00d7;'
 
 	[ -n "$wired_clients" ] && {
 		if [ $wired_clients -gt 0 ]; then
 			local symbol_wired='&#x27db'
-			wired_clients_formatted="${symbol_wired}${symbol_Nary_times}${wired_clients}&nbsp;|&nbsp;"
+			wired_clients_formatted="${symbol_wired}${symbol_nary_times}${wired_clients}&nbsp;|&nbsp;"
 		else
 			wired_clients_formatted=
 		fi
@@ -3678,7 +3686,7 @@ cell_essid()
 	if [ -n "$wifi_clients" ]; then
 		if [ $wifi_clients -gt 0 ]; then
 			local symbol_antenna='&#x16c9;'
-			printf '%s' "<td>${wired_clients_formatted}${symbol_antenna}${symbol_Nary_times}${wifi_clients}&nbsp;|&nbsp;</td>"
+			printf '%s' "<td>${wired_clients_formatted}${symbol_antenna}${symbol_nary_times}${wifi_clients}&nbsp;|&nbsp;</td>"
 		else
 			if [ -n "$wired_clients_formatted" ]; then
 				printf '%s' "<td>${wired_clients_formatted}</td>"
@@ -3784,7 +3792,7 @@ cell_channel()
 cell_node()
 {
 	local node="$1"
-#	local append=
+	local append=
 
 	case "$DOUBLE_NODENUMBERS" in
 		*" $node "*)
@@ -3852,23 +3860,23 @@ cell_node()
 
 _cell_wifi_neighs ()
 {
-	local WIFINEIGHS="$1"
-	local NEIGH="$2"
+	local wifineighs="$1"
+	local neigh="$2"
 	local wifimode="$3"
 
-	local HINT="Anzahl der OLSR-Funknachbarn, es wird ausdruecklich empfohlen Funkbedingungen derart zu schaffen, dass mindestens 2 nutzbare Partner per Funk verfuegbar sind."
-	local COLOR=
+	local hint="Anzahl der OLSR-Funknachbarn, es wird ausdruecklich empfohlen Funkbedingungen derart zu schaffen, dass mindestens 2 nutzbare Partner per Funk verfuegbar sind."
+	local color=
 
-	[ ${WIFINEIGHS:-0} -gt 9 ] && COLOR="$COLOR_LOWRED"
+	[ ${wifineighs:-0} -gt 9 ] && color="$COLOR_LOWRED"
 
-	[ "${WIFINEIGHS:-0}" = "0" ] && {
+	[ "${wifineighs:-0}" = "0" ] && {
 		[ "$wifimode" = "adhoc" ] && {
-			COLOR="crimson"
+			color="crimson"
 		}
 	}
 
 	# fixme! WIFI+WIRED=0? crimson!
-	printf '%s' "<td align='center' bgcolor='$COLOR'><a href='#' title='$HINT DEBUG=$NEIGH'> $WIFINEIGHS </a></td>"
+	printf '%s' "<td align='center' bgcolor='$color'><a href='#' title='$hint DEBUG=$neigh'> $wifineighs </a></td>"
 }
 
 html_comment()		# for sorting
@@ -4044,15 +4052,15 @@ kernel_timestamp()	# http://de.wikipedia.org/wiki/Linux_(Kernel)#Versionsgeschic
 	fi
 }
 
-kmajor="$( echo "$v1" | cut -d'-' -f1 )"		# e.g. 3.0.0
-kminor="$( echo "$v1" | cut -d'-' -f2 )"		# e.g. -15-generic	// fixme!
-kerneltime="$( kernel_timestamp "$kmajor" )"
-kerneldate="$( date -d @$kerneltime | sed 's/ /_/g' )"
-sortkey="sorttable_customkey='$(( $kerneltime / 3600 ))'"		# small integer
-title="$kminor/$(( ($UNIXTIME_SCRIPTSTART - $kerneltime) / 86400 ))days_old:$v1=$kerneldate"
+KMAJOR="$( echo "$v1" | cut -d'-' -f1 )"		# e.g. 3.0.0
+KMINOR="$( echo "$v1" | cut -d'-' -f2 )"		# e.g. -15-generic	// fixme!
+KERNELTIME="$( kernel_timestamp "$KMAJOR" )"
+KERNELDATE="$( date -d @$KERNELTIME | sed 's/ /_/g' )"
+SORTKEY="sorttable_customkey='$(( $KERNELTIME / 3600 ))'"		# small integer
+TITLE="$KMINOR/$(( ($UNIXTIME_SCRIPTSTART - $KERNELTIME) / 86400 ))days_old:$v1=$KERNELDATE"
 
 # kernel
-printf '%s' "<td bgcolor='$( kernel_color "$v1" )' $sortkey title='$title'><small>$kmajor</small></td>"
+printf '%s' "<td bgcolor='$( kernel_color "$v1" )' $SORTKEY title='$TITLE'><small>$KMAJOR</small></td>"
 # git
 printf '%s' "<td bgcolor='$( good_git_color "$v2" )' align='right'><small>$v2</small></td>"	
 
@@ -4115,7 +4123,7 @@ cell_ram()				# fixme! this must be a graph, which is red/green
 
 	cell_ram "$h1" "$h2" "$h3" "$h4" "$h5" "$h6" "$h7" "$h0"
 
-	_cell_switch "$s1" "$COST2GW" "$HW" "$i0:$i1:$i2:$i5:${linebreak}down=${i3}KB/s:up=${i4}KB/s" "$i3" "$i4" "$s2"
+	_cell_switch "$s1" "$COST2GW" "$HW" "$i0:$i1:$i2:$i5:${LINEBREAK}down=${i3}KB/s:up=${i4}KB/s" "$i3" "$i4" "$s2"
 
 	cell_dhcp "$D0"
 	func_cell_uptime "$UP" "$REBOOT" "$r9"
@@ -4139,37 +4147,37 @@ cell_ram()				# fixme! this must be a graph, which is red/green
 	esac
 
 	case "$HW" in				# order like in /etc/init.d/apply_profile.code
-		"Linksys WRT54G:GS:GL"|"Linksys WRT54G/GS/GL") hwcolor="$COLOR_LIGHT_GREEN" ;;
-		"RaspberryPi"|"Ubiquiti Bullet M") hwcolor="$COLOR_LIGHT_BLUE" ;;
-		"TP-LINK TL-WR1043ND") hwcolor="$COLOR_LIGHT_PURPLE" ;;	# 647002 = v1.2 | f8d111 = v1.1 | 
-		"Buffalo WHR-HP-G54") hwcolor="$COLOR_LIGHT_PINK" ;;
-		"SPW500V") hwcolor="yellow" ;;
-		"ASUS WL-HDD") hwcolor="yellow" ;;
-		"ASUS WL-500g Premium V2") hwcolor="yellow" ;;
-		"ASUS WL-500g Premium") hwcolor="yellow" ;;
-		"Dell TrueMobile 2300") hwcolor="yellow" ;;
-		"Ubiquiti RouterStation Pro") hwcolor="yellow" ;;
-		"4G Systems MTX-1 Board") hwcolor="$COLOR_LIGHT_RED" ;;
-		"Buffalo WZR-HP-AG300H") hwcolor="$COLOR_LIGHT_ORANGE" ;;
-		"Ubiquiti Nanostation M") hwcolor="$COLOR_LIGHT_YELLOW" ;;
-		"Ubiquiti Nanostation2") hwcolor="$COLOR_LIGHT_BROWN" ;;
-		"Ubiquiti PicoStation2") hwcolor="$COLOR_LIGHT_APPLE" ;;
-		"Ubiquiti Picostation M2HP"|"Ubiquiti PicoStation M2HP") hwcolor="$COLOR_LIGHT_GREY" ;;
-		"Ubiquiti PicoStation5") hwcolor="$COLOR_LIGHT_GREEN" ;;
-		"Pandaboard") hwcolor="#408080" ;;
-		'toomuchreboots'*) hwcolor='crimson';;
-		*) hwcolor="white" ;;
+		"Linksys WRT54G:GS:GL"|"Linksys WRT54G/GS/GL") HWCOLOR="$COLOR_LIGHT_GREEN" ;;
+		"RaspberryPi"|"Ubiquiti Bullet M") HWCOLOR="$COLOR_LIGHT_BLUE" ;;
+		"TP-LINK TL-WR1043ND") HWCOLOR="$COLOR_LIGHT_PURPLE" ;;	# 647002 = v1.2 | f8d111 = v1.1 | 
+		"Buffalo WHR-HP-G54") HWCOLOR="$COLOR_LIGHT_PINK" ;;
+		"SPW500V") HWCOLOR="yellow" ;;
+		"ASUS WL-HDD") HWCOLOR="yellow" ;;
+		"ASUS WL-500g Premium V2") HWCOLOR="yellow" ;;
+		"ASUS WL-500g Premium") HWCOLOR="yellow" ;;
+		"Dell TrueMobile 2300") HWCOLOR="yellow" ;;
+		"Ubiquiti RouterStation Pro") HWCOLOR="yellow" ;;
+		"4G Systems MTX-1 Board") HWCOLOR="$COLOR_LIGHT_RED" ;;
+		"Buffalo WZR-HP-AG300H") HWCOLOR="$COLOR_LIGHT_ORANGE" ;;
+		"Ubiquiti Nanostation M") HWCOLOR="$COLOR_LIGHT_YELLOW" ;;
+		"Ubiquiti Nanostation2") HWCOLOR="$COLOR_LIGHT_BROWN" ;;
+		"Ubiquiti PicoStation2") HWCOLOR="$COLOR_LIGHT_APPLE" ;;
+		"Ubiquiti Picostation M2HP"|"Ubiquiti PicoStation M2HP") HWCOLOR="$COLOR_LIGHT_GREY" ;;
+		"Ubiquiti PicoStation5") HWCOLOR="$COLOR_LIGHT_GREEN" ;;
+		"Pandaboard") HWCOLOR="#408080" ;;
+		'toomuchreboots'*) HWCOLOR='crimson';;
+		*) HWCOLOR="white" ;;
 	esac
 
-	locally_administered=
+	LOCALLY_ADMINISTERED=
 	case "$WIFIMAC" in
 		?'2'*|?'3'*|?'6'*|?'7'*|?'a'*|?'b'*|?'e'*|?'f'*|?'A'*|?'B'*|?'E'*|?'F'*)
-			locally_administered='&lowast;&nbsp;'
-			hwcolor="white"
+			LOCALLY_ADMINISTERED='&lowast;&nbsp;'
+			HWCOLOR="white"
 		;;
 	esac
 
-	printf '%s' "<td bgcolor='$hwcolor' sorttable_customkey='$WIFIMAC-$HW'><small><a href='meshrdf/recent/$WIFIMAC' title='$HW'>$WIFIMAC${locally_administered}</a></small></td>"
+	printf '%s' "<td bgcolor='$HWCOLOR' sorttable_customkey='$WIFIMAC-$HW'><small><a href='meshrdf/recent/$WIFIMAC' title='$HW'>$WIFIMAC${LOCALLY_ADMINISTERED}</a></small></td>"
 
 	case "$WIFIMAC" in
 		b827eb8dbbf0)
@@ -4400,6 +4408,7 @@ fi
 
 show_screenshots()
 {
+	local time_diff time_human
 	local file mac time title title_short hostname i=0
 	local table_start=1
 
@@ -5021,6 +5030,7 @@ test -s "$USECASE_FILE" && sh -n "$USECASE_FILE" && cd .. && {
 
 generate_build_matrix()
 {
+	local model_no cell_flashed first_printed model
 	cd "$PWD/firmware/models" || return
 
 	local bgcolor_model bgcolor_mode bgcolor_usecase color
@@ -5036,11 +5046,11 @@ generate_build_matrix()
 	echo '<table cellspacing=1 cellpadding=1 border=0>'
 	echo "<thead><tr bgcolor='lightblue'><td>&nbsp;</td><td>hardware</td><td>&nbsp;update&nbsp;</td><td>usecase</td><td>booted?</td></thead><tbody>"
 
-	MODEL_NO=0
-	ls -1 | while read -r MODEL; do {
-		cd "$MODEL" && {
-			MODEL_NO=$(( MODEL_NO + 1 ))
-			printf '%s' "<tr><td bgcolor='lightblue'>$MODEL_NO</td><td bgcolor='$color_ok'><a href='models/$MODEL'>$MODEL</a></td>"
+	model_no=0
+	ls -1 | while read -r model; do {
+		cd "$model" && {
+			model_no=$(( model_no + 1 ))
+			printf '%s' "<tr><td bgcolor='lightblue'>$model_no</td><td bgcolor='$color_ok'><a href='models/$model'>$model</a></td>"
 
 			for MODE in stable beta testing; do {
 				cd "$MODE" && {
@@ -5050,34 +5060,34 @@ generate_build_matrix()
 					ls -1 | while read -r USECASE; do {
 						if   [ -e "$USECASE/info.buildlog.tar.xz" ]; then
 							color="$color_bad"
-							CELL_FLASHED="<td bgcolor='$color' align='center'><a href"
-							CELL_FLASHED="$CELL_FLASHED='models/$MODEL/$MODE/$USECASE/info.buildlog.tar.xz'>log</a></td>"
+							cell_flashed="<td bgcolor='$color' align='center'><a href"
+							cell_flashed="$cell_flashed='models/$model/$MODE/$USECASE/info.buildlog.tar.xz'>log</a></td>"
 						elif [ -e "$USECASE/info.json" ]; then
 							if   grep -q '"firmware_md5": "deadbeef"' "$USECASE/info.json"; then
 								color="$color_bad"
-								CELL_FLASHED="<td bgcolor='$color_unbuild' align='center'>&ndash;</td>"
+								cell_flashed="<td bgcolor='$color_unbuild' align='center'>&ndash;</td>"
 							elif grep -q '"firmware_manually_checked": "true"' "$USECASE/info.json"; then
 								color="$color_ok"
-								CELL_FLASHED="<td bgcolor='$color_ok' align='center'>&#10004;</td>"	# OK
+								cell_flashed="<td bgcolor='$color_ok' align='center'>&#10004;</td>"	# OK
 							elif grep -q '"firmware_rev": "0"' "$USECASE/info.json"; then
 								color="$color_unbuild"
-								CELL_FLASHED="<td bgcolor='$color_unbuild' align='center'>&ndash;</td>"
+								cell_flashed="<td bgcolor='$color_unbuild' align='center'>&ndash;</td>"
 							else
 								color="$color_ok"
-								CELL_FLASHED="<td bgcolor='$color_untrushted' align='center'>&ndash;</td>"
+								cell_flashed="<td bgcolor='$color_untrushted' align='center'>&ndash;</td>"
 							fi
 						else
 							# no build-attempt for now
 							color="$color_unbuild"
-							CELL_FLASHED="<td bgcolor='$color_unbuild' align='center'>&ndash;</td>"
+							cell_flashed="<td bgcolor='$color_unbuild' align='center'>&ndash;</td>"
 						fi
 
-						if [ "$FIRST_PRINTED" ]; then
+						if [ "$first_printed" ]; then
 							printf '%s' '<tr bgcolor='$color_ok'><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td>'
-							printf '%s' "<td bgcolor='$color'>$USECASE<br></td>$CELL_FLASHED</tr>"
+							printf '%s' "<td bgcolor='$color'>$USECASE<br></td>$cell_flashed</tr>"
 						else
-							FIRST_PRINTED='true'
-							printf '%s' "<td bgcolor='$color'>$USECASE<br></td>$CELL_FLASHED</tr>"
+							first_printed='true'
+							printf '%s' "<td bgcolor='$color'>$USECASE<br></td>$cell_flashed</tr>"
 						fi
 					} done
 					cd ..

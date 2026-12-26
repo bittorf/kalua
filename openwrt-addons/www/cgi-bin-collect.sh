@@ -18,7 +18,7 @@ case "$QUERY_STRING" in
 		eval $( _http query_string_sanitize "$0:roaming_mac_action" )
 
 		# sortable via timestamp
-		timestamp="$( date '+%X' -d @$unixtime )"
+		TIMESTAMP="$( date '+%X' -d @$unixtime )"
 		ip="${ip:-no_ip}"
 
 		case "$signal" in
@@ -53,7 +53,7 @@ case "$QUERY_STRING" in
 			;;
 		esac
 
-		echo "$unixtime/$timestamp - $mode: $mac/$ip/$freq Mhz/$signal dBm @ $node/$wifidev/$hostname" >>"$TMPDIR/roaming_debug"
+		echo "$unixtime/$TIMESTAMP - $mode: $mac/$ip/$freq Mhz/$signal dBm @ $node/$wifidev/$hostname" >>"$TMPDIR/roaming_debug"
 		echo 'OK'
 	;;
 	*'roaming_add'*)

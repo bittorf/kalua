@@ -378,6 +378,7 @@ search_and_replace()		# workaround 'sed -i' which is a GNU extension and not POS
 
 kconfig_file()
 {
+	local arch
 	local file version
 
 	file="target/linux/$ARCH_MAIN/Makefile"
@@ -394,7 +395,7 @@ kconfig_file()
 			arch="$( buildhost_arch )"
 			[ "$arch" = 'amd64' ] && arch='x86_64'
 
-			find "$dir/config/$arch" -type f
+			find "target/linux/$ARCH_MAIN/config/$arch" -type f
 		;;
 		*)
 			find "target/linux/$ARCH_MAIN/$ARCH_SUB" -type f -name "config-$version" | grep . || {
@@ -538,19 +539,19 @@ apply_wifi_reghack()		# maybe unneeded with r45252
 
 	local funcname='apply_wifi_reghack'
 	local file="$KALUA_DIRNAME/openwrt-patches/reghack/900-regulatory-compliance_test.patch"
-	local file_regdb_hacked countries code file2 pattern COMPAT_WIRELESS_DATE
+	local file_regdb_hacked countries code file2 pattern compat_wireless_date
 
 	if [ -f "$file" ]; then
 		MAC80211_CLEAN='true'
-		COMPAT_WIRELESS_DATE="$( grep -F 'PKG_VERSION:=' 'package/kernel/mac80211/Makefile' | cut -d'=' -f2 )"	# e.g. 2016-01-10
+		compat_wireless_date="$( grep -F 'PKG_VERSION:=' 'package/kernel/mac80211/Makefile' | cut -d'=' -f2 )"	# e.g. 2016-01-10
 		pattern="${option}CONFIG_PACKAGE_kmod-ath9k=y"
 
 		log "searching for '$pattern' in '.config'"
 		if grep -q "$pattern" '.config'; then
 			cp -v "$file" "package/kernel/mac80211/patches"
 			file2="package/kernel/mac80211/patches/$( basename "$file" )"
-			search_and_replace "$file2" 'YYYY-MM-DD' "$COMPAT_WIRELESS_DATE" || log "[ERROR] on $file2"
-			log "patching ath9k/compat-wireless $COMPAT_WIRELESS_DATE for using all channels ('birdkiller-mode')" gitadd "$file2"
+			search_and_replace "$file2" 'YYYY-MM-DD' "$compat_wireless_date" || log "[ERROR] on $file2"
+			log "patching ath9k/compat-wireless $compat_wireless_date for using all channels ('birdkiller-mode')" gitadd "$file2"
 
 			if true; then
 				# apply for LEDE++
@@ -646,6 +647,7 @@ version_is_lede()
 
 target_hardware_set()
 {
+	local filename_kernel1 filename_kernel2 firstrun target_symbol
 	local funcname='target_hardware_set'
 	local model="$1"	# 'list' or <modelname>
 	local option="$2"	# 'plain', 'js', 'info' or <empty>
@@ -663,7 +665,7 @@ target_hardware_set()
 		'UML')
 			# TODO: rename 'vmlinux' to e.g. 'openwrt-uml-r12345' (better readable tasklist)
 			# TODO: rename 'ext4-img' to rootfs?
-			TARGET_SYMBOL='CONFIG_TARGET_uml_Default=y'
+			target_symbol='CONFIG_TARGET_uml_Default=y'
 			FILENAME_SYSUPGRADE='openwrt-uml-vmlinux'
 			FILENAME_FACTORY='openwrt-uml-ext4.img'
 			SPECIAL_OPTIONS="$SPECIAL_OPTIONS CONFIG_TARGET_ROOTFS_PARTSIZE=32"	# [megabytes]
@@ -690,7 +692,7 @@ EOF
 			}	# parser_ignore
 		;;
 		'x86_64')
-			TARGET_SYMBOL='CONFIG_TARGET_x86_64=y'
+			target_symbol='CONFIG_TARGET_x86_64=y'
 			FILENAME_SYSUPGRADE='openwrt-x86-64-vmlinuz'
 			FILENAME_FACTORY='openwrt-x86-64-rootfs-ext4.img.gz'
 
@@ -729,7 +731,7 @@ EOF
 			#
 			# sd-card install:
 			# http://wiki.openwrt.org/doc/hardware/soc/soc.allwinner.sunxi#sd_layout
-			TARGET_SYMBOL='CONFIG_TARGET_sunxi_Cubietruck=y'
+			target_symbol='CONFIG_TARGET_sunxi_Cubietruck=y'
 
 			if version_is_lede ; then
 				FILENAME_SYSUPGRADE='lede-sunxi-sun7i-a20-cubietruck-squashfs-sdcard.img.gz'
@@ -740,7 +742,7 @@ EOF
 			fi
 		;;
 		'Soekris net5501')
-			TARGET_SYMBOL='CONFIG_TARGET_x86_net5501=y'
+			target_symbol='CONFIG_TARGET_x86_net5501=y'
 
 			if version_is_lede ; then
 				FILENAME_SYSUPGRADE='openwrt-x86-generic-combined-squashfs.img'
@@ -755,7 +757,7 @@ EOF
 			# TODO: apply kernel-symbols: CONFIG_X86_REBOOTFIXUPS=y + CONFIG_MGEODEGX1=y
 			# tinybios: enter by pressing 's' during mem-counter
 			# http://wiki.openwrt.org/toh/pcengines/wrap
-			TARGET_SYMBOL='CONFIG_TARGET_x86_generic_Wrap=y'
+			target_symbol='CONFIG_TARGET_x86_generic_Wrap=y'
 			# gunzip file.gz && dd if=file of=/dev/sdX bs=1M bs=16k && boot it!
 			FILENAME_SYSUPGRADE='openwrt-x86-generic-combined-ext4.img.gz'
 			# tftp only via LAN1: layout: |power LAN1 LAN2 serial|
@@ -767,32 +769,32 @@ EOF
 		'PC Engines ALIX.2')
 			# tinybios: enter by pressing 's' during mem-counter
 			# http://wiki.openwrt.org/toh/pcengines/alix
-			TARGET_SYMBOL='CONFIG_TARGET_x86_alix2=y'
+			target_symbol='CONFIG_TARGET_x86_alix2=y'
 			FILENAME_SYSUPGRADE='openwrt-x86-alix2-combined-squashfs.img'
 			FILENAME_FACTORY="$FILENAME_SYSUPGRADE"
 		;;
 		'Xiaomi Mi R3P Pro')
 			# https://openwrt.org/toh/xiaomi/xiaomi_r3p_pro
-			TARGET_SYMBOL='CONFIG_TARGET_ramips_mt7621_DEVICE_xiaomi_mi-router-3-pro=y'
+			target_symbol='CONFIG_TARGET_ramips_mt7621_DEVICE_xiaomi_mi-router-3-pro=y'
 			FILENAME_SYSUPGRADE='openwrt-ramips-mt7621-xiaomi_mi-router-3-pro-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY='openwrt-ramips-mt7621-xiaomi_mi-router-3-pro-squashfs-factory.bin'
 		;;
 		'Xiaomi Mi Router AC2100')
 			# The Tube:
 			# https://openwrt.org/toh/xiaomi/mi_router_ac2100
-			TARGET_SYMBOL='CONFIG_TARGET_ramips_mt7621_DEVICE_xiaomi_mi-router-ac2100=y'
+			target_symbol='CONFIG_TARGET_ramips_mt7621_DEVICE_xiaomi_mi-router-ac2100=y'
 			FILENAME_SYSUPGRADE='openwrt-ramips-mt7621-xiaomi_mi-router-ac2100-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY="$FILENAME_SYSUPGRADE"
 		;;
 		'Xiaomi Redmi Router AC2100')
 			# https://openwrt.org/toh/xiaomi/xiaomi_redmi_router_ac2100
-			TARGET_SYMBOL='CONFIG_TARGET_ramips_mt7621_DEVICE_xiaomi_redmi-router-ac2100=y'
+			target_symbol='CONFIG_TARGET_ramips_mt7621_DEVICE_xiaomi_redmi-router-ac2100=y'
 			FILENAME_SYSUPGRADE='openwrt-ramips-mt7621-xiaomi_redmi-router-ac2100-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY="$FILENAME_SYSUPGRADE"
 		;;
 		'MQmaker WiTi')
 			# https://wiki.openwrt.org/toh/mqmaker/witi
-			TARGET_SYMBOL='CONFIG_TARGET_ramips_mt7621_DEVICE_mqmaker_witi=y'
+			target_symbol='CONFIG_TARGET_ramips_mt7621_DEVICE_mqmaker_witi=y'
 			FILENAME_SYSUPGRADE='openwrt-ramips-mt7621-mqmaker_witi-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY="$FILENAME_SYSUPGRADE"
 		;;
@@ -802,48 +804,48 @@ EOF
 			# https://github.com/openwrt/openwrt/pull/4545#event-5359804603
 			# => PanguBox IP04349 reference board
 			# "IP04349 is TOTOLINK/Zioncom's internal codename of TOTOLINK A7000R, and normal users won't even know about this codename at all."
-			TARGET_SYMBOL='CONFIG_TARGET_ramips_mt7621_DEVICE_totolink_a7000r=y'
+			target_symbol='CONFIG_TARGET_ramips_mt7621_DEVICE_totolink_a7000r=y'
 			FILENAME_SYSUPGRADE='openwrt-ramips-mt7621-totolink_a7000r-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY="$FILENAME_SYSUPGRADE"
 		;;
 		'Xiaomi Miwifi mini')
 			# https://wiki.openwrt.org/toh/xiaomi/mini
-			TARGET_SYMBOL='CONFIG_TARGET_ramips_mt7620_DEVICE_xiaomi_miwifi-mini=y'
+			target_symbol='CONFIG_TARGET_ramips_mt7620_DEVICE_xiaomi_miwifi-mini=y'
 			FILENAME_SYSUPGRADE='openwrt-ramips-mt7620-xiaomi_miwifi-mini-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY="$FILENAME_SYSUPGRADE"
 		;;
 		'Raspberry Pi 3')
 			# CONFIG_TARGET_brcm2708_bcm2710=y
-			TARGET_SYMBOL='CONFIG_TARGET_brcm2708_bcm2710_DEVICE_rpi-3=y'
+			target_symbol='CONFIG_TARGET_brcm2708_bcm2710_DEVICE_rpi-3=y'
 			FILENAME_SYSUPGRADE='lede-brcm2708-bcm2710-rpi-3-ext4-sdcard.img.gz'
 			FILENAME_FACTORY="$FILENAME_SYSUPGRADE"
 		;;
 		'Raspberry Pi Zero W'|'Raspberry Pi Zero WH')
-			TARGET_SYMBOL='CONFIG_TARGET_bcm27xx_bcm2708_DEVICE_rpi=y'
+			target_symbol='CONFIG_TARGET_bcm27xx_bcm2708_DEVICE_rpi=y'
 			FILENAME_SYSUPGRADE='openwrt-bcm27xx-bcm2708-rpi-squashfs-sysupgrade.img.gz'	# ext4/squashfs
 			FILENAME_FACTORY='openwrt-bcm27xx-bcm2708-rpi-squashfs-factory.img.gz'		# ext4/squashfs
 		;;
 		'Buffalo WZR-HP-AG300H')
 			# http://wiki.openwrt.org/toh/buffalo/wzr-hp-ag300h
-			TARGET_SYMBOL='CONFIG_TARGET_ar71xx_generic_WZRHPAG300H=y'
+			target_symbol='CONFIG_TARGET_ar71xx_generic_WZRHPAG300H=y'
 			FILENAME_SYSUPGRADE='openwrt-ar71xx-generic-wzr-hp-ag300h-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY='openwrt-ar71xx-generic-wzr-hp-ag300h-squashfs-factory.bin'
 
 			version_is_lede && \
 			test "$HQNAME" = openwrt && \
-				TARGET_SYMBOL='CONFIG_TARGET_ath79_generic_WZRHPAG300H=y' && \
+				target_symbol='CONFIG_TARGET_ath79_generic_WZRHPAG300H=y' && \
 				FILENAME_SYSUPGRADE='openwrt-ath79-generic-buffalo_wzr-hp-ag300h-squashfs-sysupgrade.bin' && \
 				FILENAME_FACTORY='openwrt-ath79-generic-buffalo_wzr-hp-ag300h-squashfs-factory.bin'
 		;;
 		'TP-Link TD-W9980'|'TP-Link TD-W9980-B')
 			# https://openwrt.org/toh/tp-link/td-w9980
-			TARGET_SYMBOL='CONFIG_TARGET_lantiq_xrx200_DEVICE_tplink_tdw8980=y'
+			target_symbol='CONFIG_TARGET_lantiq_xrx200_DEVICE_tplink_tdw8980=y'
 			FILENAME_SYSUPGRADE='openwrt-lantiq-xrx200-tplink_tdw8980-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY="$FILENAME_SYSUPGRADE"
 		;;
 		'TP-LINK CPE210'|'TP-LINK CPE220')
 			# https://wiki.openwrt.org/toh/tp-link/tl-cpe210
-			TARGET_SYMBOL='CONFIG_TARGET_ar71xx_generic_CPE510=y'	# really 510
+			target_symbol='CONFIG_TARGET_ar71xx_generic_CPE510=y'	# really 510
 			FILENAME_SYSUPGRADE='openwrt-ar71xx-generic-cpe210-220-510-520-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY='openwrt-ar71xx-generic-cpe210-220-510-520-squashfs-factory.bin'
 		;;
@@ -853,19 +855,19 @@ EOF
 	# TODO: https://git.lede-project.org/?p=source.git;a=commit;h=c2e0c41842895ba47819fa98b785c76a2524628b
 	# TODO: 520?
 			# https://wiki.openwrt.org/toh/tp-link/tl-cpe510
-			TARGET_SYMBOL='CONFIG_TARGET_ar71xx_generic_CPE510=y'
+			target_symbol='CONFIG_TARGET_ar71xx_generic_CPE510=y'
 			FILENAME_SYSUPGRADE='openwrt-ar71xx-generic-cpe210-220-510-520-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY='openwrt-ar71xx-generic-cpe210-220-510-520-squashfs-factory.bin'
 
 			version_is_lede && \
 			test "$HQNAME" = openwrt && \
-				TARGET_SYMBOL="CONFIG_TARGET_ath79_generic_DEVICE_tplink_cpe510-v${version}" && \
+				target_symbol="CONFIG_TARGET_ath79_generic_DEVICE_tplink_cpe510-v${version}" && \
 				FILENAME_SYSUPGRADE="openwrt-ath79-generic-tplink_cpe510-v${version}-squashfs-sysupgrade.bin" && \
 				FILENAME_FACTORY="openwrt-ath79-generic-tplink_cpe510-v${version}-squashfs-factory.bin"
 		;;
 		'TP-LINK TL-WR703N v1')
 			# http://wiki.openwrt.org/toh/tp-link/tl-wr703n
-			TARGET_SYMBOL='CONFIG_TARGET_ar71xx_generic_TLWR703=y'
+			target_symbol='CONFIG_TARGET_ar71xx_generic_TLWR703=y'
 			FILENAME_SYSUPGRADE='openwrt-ar71xx-generic-tl-wr703n-v1-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY='openwrt-ar71xx-generic-tl-wr703n-v1-squashfs-factory.bin'
 
@@ -875,49 +877,49 @@ EOF
 		;;
 		'TP-LINK TL-MR3020')
 			# http://wiki.openwrt.org/toh/tp-link/tl-mr3020
-			TARGET_SYMBOL='CONFIG_TARGET_ar71xx_generic_TLMR3020=y'
+			target_symbol='CONFIG_TARGET_ar71xx_generic_TLMR3020=y'
 			FILENAME_SYSUPGRADE='openwrt-ar71xx-generic-tl-mr3020-v1-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY='openwrt-ar71xx-generic-tl-mr3020-v1-squashfs-factory.bin'
 		;;
 		'TP-LINK TL-WR741ND v1'|'TP-LINK TL-WR741ND v2'|'TP-LINK TL-WR741ND v4')
 			# http://wiki.openwrt.org/toh/tp-link/tl-wr741nd
-			TARGET_SYMBOL='CONFIG_TARGET_ar71xx_generic_TLWR741=y'
+			target_symbol='CONFIG_TARGET_ar71xx_generic_TLWR741=y'
 			FILENAME_SYSUPGRADE="openwrt-ar71xx-generic-tl-wr741nd-v${version}-squashfs-sysupgrade.bin"
 			FILENAME_FACTORY="openwrt-ar71xx-generic-tl-wr741nd-v${version}-squashfs-factory.bin"
 		;;
 		'TP-LINK TL-WR841N/ND v1.5'|'TP-LINK TL-WR841N/ND v3'|'TP-LINK TL-WR841N/ND v5'|'TP-LINK TL-WR841N/ND v7'|'TP-LINK TL-WR841N/ND v8'|'TP-LINK TL-WR841N/ND v9')
 			# http://wiki.openwrt.org/de/toh/tp-link/tl-wr841nd
 			if version_is_lede ; then
-				TARGET_SYMBOL="CONFIG_TARGET_ar71xx_generic_tl-wr841-v${version}=y"
+				target_symbol="CONFIG_TARGET_ar71xx_generic_tl-wr841-v${version}=y"
 				FILENAME_SYSUPGRADE="openwrt-ar71xx-generic-tl-wr841-v${version}-squashfs-sysupgrade.bin"
 				FILENAME_FACTORY="openwrt-ar71xx-generic-tl-wr841-v${version}-squashfs-factory.bin"
 			else
-				TARGET_SYMBOL='CONFIG_TARGET_ar71xx_generic_TLWR841=y'
+				target_symbol='CONFIG_TARGET_ar71xx_generic_TLWR841=y'
 				FILENAME_SYSUPGRADE="openwrt-ar71xx-generic-tl-wr841nd-v${version}-squashfs-sysupgrade.bin"
 				FILENAME_FACTORY="openwrt-ar71xx-generic-tl-wr841nd-v${version}-squashfs-factory.bin"
 			fi
 		;;
 		'TP-LINK TL-WR842N/ND v1'|'TP-LINK TL-WR842N/ND v2')
 			# https://wiki.openwrt.org/toh/tp-link/tl-wr842nd
-			TARGET_SYMBOL='CONFIG_TARGET_ar71xx_generic_TLWR842=y'
+			target_symbol='CONFIG_TARGET_ar71xx_generic_TLWR842=y'
 			FILENAME_SYSUPGRADE="openwrt-ar71xx-generic-tl-wr842n-v${version}-squashfs-sysupgrade.bin"
 			FILENAME_FACTORY="openwrt-ar71xx-generic-tl-wr842n-v${version}-squashfs-factory.bin"
 		;;
 		'TP-LINK TL-WR847N v8')
 			# http://wiki.openwrt.org/de/toh/tp-link/tl-wr841nd
-			TARGET_SYMBOL='CONFIG_TARGET_ar71xx_generic_TLWR841=y'
+			target_symbol='CONFIG_TARGET_ar71xx_generic_TLWR841=y'
 			FILENAME_SYSUPGRADE="openwrt-ar71xx-generic-tl-wr847n-v8-squashfs-sysupgrade.bin"
 			FILENAME_FACTORY="openwrt-ar71xx-generic-tl-wr847n-v8-squashfs-factory.bin"
 		;;
 		'TP-LINK TL-WDR3600')
 			# http://wiki.openwrt.org/toh/tp-link/tl-wdr3600
-			TARGET_SYMBOL='CONFIG_TARGET_ar71xx_generic_TLWDR3600=y'
+			target_symbol='CONFIG_TARGET_ar71xx_generic_TLWDR3600=y'
 			FILENAME_SYSUPGRADE='openwrt-ar71xx-generic-tl-wdr3600-v1-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY='openwrt-ar71xx-generic-tl-wdr3600-v1-squashfs-factory.bin'
 		;;
 		'TP-LINK TL-WDR4300')
 			# http://wiki.openwrt.org/toh/tp-link/tl-wdr4300
-			TARGET_SYMBOL='CONFIG_TARGET_ar71xx_generic_TLWDR4300=y'
+			target_symbol='CONFIG_TARGET_ar71xx_generic_TLWDR4300=y'
 			FILENAME_SYSUPGRADE='openwrt-ar71xx-generic-tl-wdr4300-v1-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY='openwrt-ar71xx-generic-tl-wdr4300-v1-squashfs-factory.bin'
 
@@ -925,34 +927,34 @@ EOF
 			test "$HQNAME" = openwrt && \
 				FILENAME_FACTORY="openwrt-ath79-generic-tplink_tl-wdr4300-v${version}-squashfs-factory.bin" && \
 				FILENAME_SYSUPGRADE="openwrt-ath79-generic-tplink_tl-wdr4300-v${version}-squashfs-sysupgrade.bin" && \
-				TARGET_SYMBOL='CONFIG_TARGET_ath79_generic_TLWDR4300=y'
+				target_symbol='CONFIG_TARGET_ath79_generic_TLWDR4300=y'
 		;;
 		'TP-LINK TL-WDR4900 v1')
 			# http://wiki.openwrt.org/toh/tp-link/tl-wdr4900
-			TARGET_SYMBOL='CONFIG_TARGET_mpc85xx_TLWDR4900=y'
+			target_symbol='CONFIG_TARGET_mpc85xx_TLWDR4900=y'
 			FILENAME_SYSUPGRADE='openwrt-mpc85xx-generic-tl-wdr4900-v1-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY='openwrt-mpc85xx-generic-tl-wdr4900-v1-squashfs-factory.bin'
 
 			# size 2702364 bytes = OK
-			FILENAME_KERNEL1='build_dir/target-powerpc_8540_musl/linux-mpc85xx_p1010/vmlinux.elf'
-			FILENAME_KERNEL2='build_dir/target-powerpc_8540_musl/linux-mpc85xx_p1010/tplink_tl-wdr4900-v1-kernel.bin'
+			filename_kernel1='build_dir/target-powerpc_8540_musl/linux-mpc85xx_p1010/vmlinux.elf'
+			filename_kernel2='build_dir/target-powerpc_8540_musl/linux-mpc85xx_p1010/tplink_tl-wdr4900-v1-kernel.bin'
 
 			version_is_lede && \
 			test "$HQNAME" = openwrt && \
-				TARGET_SYMBOL='CONFIG_TARGET_mpc85xx_p1010_DEVICE_tplink_tl-wdr4900-v1=y' \
+				target_symbol='CONFIG_TARGET_mpc85xx_p1010_DEVICE_tplink_tl-wdr4900-v1=y' \
 				FILENAME_FACTORY="openwrt-mpc85xx-p1010-tplink_tl-wdr4900-v1-squashfs-factory.bin" && \
 				FILENAME_SYSUPGRADE="openwrt-mpc85xx-p1010-tplink_tl-wdr4900-v1-squashfs-sysupgrade.bin"
 		;;
 		'TP-LINK TL-WR940N'|'TP-LINK TL-WR941ND v4')
 			# http://wiki.openwrt.org/toh/tp-link/tl-wr940n
 			# http://wiki.openwrt.org/toh/tp-link/tl-wr941nd	// todo: can be v2, v3, v4, v6
-			TARGET_SYMBOL='CONFIG_TARGET_ar71xx_generic_TLWR941=y'
+			target_symbol='CONFIG_TARGET_ar71xx_generic_TLWR941=y'
 			FILENAME_SYSUPGRADE='openwrt-ar71xx-generic-tl-wr941nd-v4-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY='openwrt-ar71xx-generic-tl-wr941nd-v4-squashfs-factory.bin'
 		;;
 		'TP-LINK TL-WR1043ND'|'TP-LINK TL-WR1043ND v2')
 			# http://wiki.openwrt.org/toh/tp-link/tl-wr1043nd
-			TARGET_SYMBOL='CONFIG_TARGET_ar71xx_generic_TLWR1043=y'
+			target_symbol='CONFIG_TARGET_ar71xx_generic_TLWR1043=y'
 			FILENAME_SYSUPGRADE="openwrt-ar71xx-generic-tl-wr1043nd-v${version}-squashfs-sysupgrade.bin"
 			FILENAME_FACTORY="openwrt-ar71xx-generic-tl-wr1043nd-v${version}-squashfs-factory.bin"
 
@@ -960,11 +962,11 @@ EOF
 			test "$HQNAME" = openwrt && \
 				FILENAME_FACTORY="openwrt-ath79-generic-tplink_tl-wr1043nd-v${version}-squashfs-factory.bin" && \
 				FILENAME_SYSUPGRADE="openwrt-ath79-generic-tplink_tl-wr1043nd-v${version}-squashfs-sysupgrade.bin" && \
-				TARGET_SYMBOL='CONFIG_TARGET_ath79_generic_TLWR1043=y'
+				target_symbol='CONFIG_TARGET_ath79_generic_TLWR1043=y'
 		;;
 		'TP-LINK TL-WDR7500'|'TP-LINK Archer C7'|'TP-LINK Archer C7 v2')
 			# http://wiki.openwrt.org/toh/tp-link/tl-wdr7500
-			TARGET_SYMBOL='CONFIG_TARGET_ar71xx_generic_ARCHERC7=y'
+			target_symbol='CONFIG_TARGET_ar71xx_generic_ARCHERC7=y'
 			FILENAME_SYSUPGRADE="openwrt-ar71xx-generic-archer-c7-v${version}-squashfs-sysupgrade.bin"
 			FILENAME_FACTORY="openwrt-ar71xx-generic-archer-c7-v${version}-squashfs-factory.bin"
 			# TODO: CONFIG_PACKAGE_ath10k-firmware-qca988x-ct=y
@@ -975,25 +977,25 @@ EOF
 		'TP-LINK Archer C6U')
 			# FIXME! no article yet
 			# https://oldwiki.archive.openwrt.org/toh/tp-link/start
-			TARGET_SYMBOL='CONFIG_TARGET_ramips_mt7621_DEVICE_tplink_archer-c6u-v1=y'
+			target_symbol='CONFIG_TARGET_ramips_mt7621_DEVICE_tplink_archer-c6u-v1=y'
 			FILENAME_SYSUPGRADE="openwrt-ramips-mt7621-tplink_archer-c6u-v1-squashfs-sysupgrade.bin"
 			FILENAME_FACTORY="openwrt-ramips-mt7621-tplink_archer-c6u-v1-squashfs-factory.bin"
 		;;
 		'Mercury MAC1200R')
 			# http://wiki.openwrt.org/toh/mercury/mac1200r
-			TARGET_SYMBOL='CONFIG_TARGET_ar71xx_generic_MAC1200R=y'
+			target_symbol='CONFIG_TARGET_ar71xx_generic_MAC1200R=y'
 			FILENAME_SYSUPGRADE='openwrt-ar71xx-generic-mc-mac1200r-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY='openwrt-ar71xx-generic-mc-mac1200r-squashfs-factory.bin'
 		;;
 		'D-Link DIR-505 A1'|'D-Link DIR-505L A1'|'D-Link DIR-505L A2')
 			# https://wiki.openwrt.org/toh/d-link/dir-505
-			TARGET_SYMBOL='CONFIG_TARGET_ar71xx_generic_DIR505A1=y'
+			target_symbol='CONFIG_TARGET_ar71xx_generic_DIR505A1=y'
 			FILENAME_SYSUPGRADE='openwrt-ar71xx-generic-dir-505-a1-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY='openwrt-ar71xx-generic-dir-505-a1-squashfs-factory.bin'
 		;;
 		'D-Link DIR-615-E4')
 			# https://dev.openwrt.org/ticket/20522
-			TARGET_SYMBOL='CONFIG_TARGET_ar71xx_generic_DIR615E4=y'
+			target_symbol='CONFIG_TARGET_ar71xx_generic_DIR615E4=y'
 			FILENAME_SYSUPGRADE='openwrt-ar71xx-generic-dir-615-e4-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY='openwrt-ar71xx-generic-dir-615-e4-squashfs-factory.bin'
 		;;
@@ -1008,7 +1010,7 @@ EOF
 			esac
 
 			if [ $( openwrt_revision_number_get ) -ge 44736 ]; then
-				TARGET_SYMBOL='CONFIG_TARGET_ath25_ubnt2=y'
+				target_symbol='CONFIG_TARGET_ath25_ubnt2=y'
 
 				if   [ $( openwrt_revision_number_get ) -eq 49276 ]; then
 					FILENAME_SYSUPGRADE="openwrt-ath25-combined.squashfs.img"
@@ -1021,7 +1023,7 @@ EOF
 					FILENAME_FACTORY="openwrt-atheros-${version}-squashfs.bin"
 				fi
 			else
-				TARGET_SYMBOL='CONFIG_TARGET_atheros_Default=y'
+				target_symbol='CONFIG_TARGET_atheros_Default=y'
 				FILENAME_SYSUPGRADE='openwrt-atheros-combined.squashfs.img'
 				FILENAME_FACTORY="openwrt-atheros-${version}-squashfs.bin"
 			fi
@@ -1037,7 +1039,7 @@ EOF
 			esac
 
 			if [ $( openwrt_revision_number_get ) -ge 44736 ]; then
-				TARGET_SYMBOL='CONFIG_TARGET_ath25_ubnt2=y'		# really2?
+				target_symbol='CONFIG_TARGET_ath25_ubnt2=y'		# really2?
 
 				if   [ $( openwrt_revision_number_get ) -eq 49276 ]; then
 					FILENAME_SYSUPGRADE="openwrt-ath25-combined.squashfs.img"
@@ -1050,7 +1052,7 @@ EOF
 					FILENAME_FACTORY="openwrt-atheros-${version}-squashfs.bin"
 				fi
 			else
-				TARGET_SYMBOL='CONFIG_TARGET_atheros_Default=y'
+				target_symbol='CONFIG_TARGET_atheros_Default=y'
 				FILENAME_SYSUPGRADE='openwrt-atheros-combined.squashfs.img'
 				FILENAME_FACTORY="openwrt-atheros-${version}-squashfs.bin"
 			fi
@@ -1058,44 +1060,44 @@ EOF
 		'Ubiquiti Bullet M2'|'Ubiquiti Bullet M2 Titanium'|'Ubiquiti Bullet M5'|'Ubiquiti Bullet M5 Titanium'|'Ubiquiti Picostation M2'|'Ubiquiti Picostation M5')
 			# http://wiki.openwrt.org/toh/ubiquiti/bullet
 			# http://wiki.openwrt.org/toh/ubiquiti/picostationm2
-			TARGET_SYMBOL='CONFIG_TARGET_ath79_generic_DEVICE_ubnt_bullet-m-ar7240=y'
+			target_symbol='CONFIG_TARGET_ath79_generic_DEVICE_ubnt_bullet-m-ar7240=y'
 			FILENAME_SYSUPGRADE='openwrt-ath79-generic-ubnt_bullet-m-ar7240-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY='openwrt-ath79-generic-ubnt_bullet-m-ar7240-squashfs-factory.bin'
 		;;
 		'Ubiquiti Nanostation M2'|'Ubiquiti Nanostation M5')
 			# XM (older model)
-			TARGET_SYMBOL="CONFIG_TARGET_ar71xx_generic_UBNT=y"
+			target_symbol="CONFIG_TARGET_ar71xx_generic_UBNT=y"
 			FILENAME_SYSUPGRADE='openwrt-ar71xx-generic-ubnt-nano-m-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY='openwrt-ar71xx-generic-ubnt-nano-m-squashfs-factory.bin'
 		;;
 		'Ubiquiti Nanostation M2 XW'|'Ubiquiti Nanostation M5 XW')
 			# XW (since 2014)
 			# http://wiki.openwrt.org/toh/ubiquiti/nanostationm5
-			TARGET_SYMBOL="CONFIG_TARGET_ar71xx_generic_UBNT=y"
+			target_symbol="CONFIG_TARGET_ar71xx_generic_UBNT=y"
 			FILENAME_SYSUPGRADE='openwrt-ar71xx-generic-ubnt-nano-m-xw-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY='openwrt-ar71xx-generic-ubnt-nano-m-xw-squashfs-factory.bin'
 		;;
 		'Ubiquiti Nanostation Loco M2 XW'|'Ubiquiti Nanostation Loco M5 XW')
 			# XW (since 2014)
 			# http://wiki.openwrt.org/toh/ubiquiti/nanostationm5
-			TARGET_SYMBOL="CONFIG_TARGET_ar71xx_generic_UBNT=y"
+			target_symbol="CONFIG_TARGET_ar71xx_generic_UBNT=y"
 			FILENAME_SYSUPGRADE='openwrt-ar71xx-generic-ubnt-loco-m-xw-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY='openwrt-ar71xx-generic-ubnt-loco-m-xw-squashfs-factory.bin'
 		;;
 		'Targa WR-500-VoIP'|'Speedport W500V')
-			TARGET_SYMBOL='CONFIG_TARGET_brcm63xx_generic=y'
+			target_symbol='CONFIG_TARGET_brcm63xx_generic=y'
 			FILENAME_SYSUPGRADE='openwrt-brcm63xx-generic-SPW500V-squashfs-cfe.bin'
 #			FILENAME_SYSUPGRADE='openwrt-SPW500V-squashfs-cfe.bin'
 			FILENAME_FACTORY=
 		;;
 		'Linksys WRT1900AC v1')
 			# https://wiki.openwrt.org/toh/linksys/wrt1900ac
-			TARGET_SYMBOL="CONFIG_TARGET_mvebu_Caiman=y"
+			target_symbol="CONFIG_TARGET_mvebu_Caiman=y"
 			FILENAME_SYSUPGRADE='openwrt-mvebu-armada-385-linksys-caiman-squashfs-sysupgrade.tar'
 			FILENAME_FACTORY='openwrt-mvebu-armada-385-linksys-caiman-squashfs-factory.img'
 		;;
 		'Linksys WRT54G/GS/GL')
-			TARGET_SYMBOL='CONFIG_TARGET_brcm47xx_legacy_Broadcom-b43=y'
+			target_symbol='CONFIG_TARGET_brcm47xx_legacy_Broadcom-b43=y'
 			# image was 'openwrt-brcm47xx-squashfs.trx' in revision before r41530
 			FILENAME_SYSUPGRADE='openwrt-brcm47xx-legacy-squashfs.trx'
 			FILENAME_FACTORY='openwrt-wrt54g-squashfs.bin'
@@ -1103,7 +1105,7 @@ EOF
 			SPECIAL_OPTIONS="$SPECIAL_OPTIONS CONFIG_TARGET_brcm47xx_legacy=y CONFIG_LOW_MEMORY_FOOTPRINT=y b43mini"
 		;;
 		'Buffalo WHR-HP-G54'|'Dell TrueMobile 2300'|'ASUS WL-500g Premium'|'ASUS WL-500g Premium v2'|'ASUS WL-HDD 2.5')
-			TARGET_SYMBOL='CONFIG_TARGET_brcm47xx_Broadcom-b44-b43=y'
+			target_symbol='CONFIG_TARGET_brcm47xx_Broadcom-b44-b43=y'
 
 			if [ $( openwrt_revision_number_get ) -gt 41530 ]; then
 				case "$model" in
@@ -1143,7 +1145,7 @@ EOF
 			# http://wiki.freifunk-hannover.de/mediawiki/wiki/wiki/index.php?title=Meshcube
 			# http://download.berlin.freifunk.net/sven-ola/nylon/readme.txt
 			# http://webcache.googleusercontent.com/search?q=cache:PHP_RlZ-_qMJ:comments.gmane.org/gmane.org.freifunk.berlin/214+&cd=1&hl=de&ct=clnk&gl=de&lr=lang_de%7Clang_en
-			TARGET_SYMBOL='CONFIG_TARGET_au1000_au1500_InternetBox=y'
+			target_symbol='CONFIG_TARGET_au1000_au1500_InternetBox=y'
 			FILENAME_SYSUPGRADE='openwrt-au1000-au1500-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY='openwrt-au1000-au1500-vmlinux-flash.srec'
 			# 'openwrt-au1000-au1500-squashfs.srec'
@@ -1151,13 +1153,13 @@ EOF
 		'La Fonera 2.0N')
 			# http://wiki.openwrt.org/toh/fon/fonera2.0n
 			# SoC Type: Ralink RT3052 id:1 rev:3
-			TARGET_SYMBOL='CONFIG_TARGET_ramips_rt305x_FONERA20N=y'
+			target_symbol='CONFIG_TARGET_ramips_rt305x_FONERA20N=y'
 			FILENAME_SYSUPGRADE='openwrt-ramips-rt305x-fonera20n-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY='openwrt-ramips-rt305x-fonera20n-squashfs-factory.bin'
 		;;
 		'D-Link DIR-300-B1')
 			# http://wiki.openwrt.org/toh/d-link/dir-300revb
-			TARGET_SYMBOL='CONFIG_TARGET_ramips_rt305x_Default=y'
+			target_symbol='CONFIG_TARGET_ramips_rt305x_Default=y'
 			FILENAME_SYSUPGRADE='openwrt-ramips-rt305x-dir-300-b1-squashfs-sysupgrade.bin'
 			FILENAME_FACTORY='openwrt-ramips-rt305x-dir-300-b1-squashfs-factory.bin'
 		;;
@@ -1166,7 +1168,7 @@ EOF
 			[ "$model" = 'Nexx WT3020A' ] && version='4M'
 
 			# http://wiki.openwrt.org/toh/nexx/wt3020
-			TARGET_SYMBOL="CONFIG_TARGET_ramips_mt7620_wt3020-${version}=y"
+			target_symbol="CONFIG_TARGET_ramips_mt7620_wt3020-${version}=y"
 			FILENAME_SYSUPGRADE="openwrt-ramips-mt7620-wt3020-${version}-squashfs-sysupgrade.bin"
 			FILENAME_FACTORY="openwrt-ramips-mt7620-wt3020-${version}-squashfs-factory.bin"
 		;;
@@ -1176,7 +1178,7 @@ EOF
 			# http://www.dd-wrt.com/wiki/index.php/Mikrotik_Routerboard_RB/532
 			### 1 x IDT Korina 10/100 Mbit/s Fast Ethernet port  supporting Auto-MDI/X
 			### 2 x VIA VT6105 10/100 Mbit/s Fast Ethernet ports supporting Auto-MDI/X
-			TARGET_SYMBOL='CONFIG_TARGET_rb532_Default=y'
+			target_symbol='CONFIG_TARGET_rb532_Default=y'
 
 			if version_is_lede ; then
 				FILENAME_SYSUPGRADE='lede-rb532-nand-squashfs-sysupgrade.bin'
@@ -1189,7 +1191,7 @@ EOF
 			fi
 		;;
 		'Seagate GoFlex Home')
-			TARGET_SYMBOL='CONFIG_TARGET_kirkwood_Default=y'	# TODO: more specific?
+			target_symbol='CONFIG_TARGET_kirkwood_Default=y'	# TODO: more specific?
 
 			if [ $( openwrt_revision_number_get ) -ge 49276 ]; then
 				FILENAME_SYSUPGRADE='openwrt-kirkwood-goflexhome-squashfs-sysupgrade.tar'
@@ -1204,7 +1206,7 @@ EOF
 			# http://archlinuxarm.org/platforms/armv5/seagate-goflex-home
 			# http://judepereira.com/blog/hacking-your-goflex-home-2-uart-serial-console/
 			# https://dev.openwrt.org/ticket/14938#comment:5
-			TARGET_SYMBOL='CONFIG_TARGET_kirkwood_Default=y'	# TODO: more specific?
+			target_symbol='CONFIG_TARGET_kirkwood_Default=y'	# TODO: more specific?
 
 			if [ $( openwrt_revision_number_get ) -ge 49276 ]; then
 				FILENAME_SYSUPGRADE='openwrt-kirkwood-goflexnet-squashfs-sysupgrade.tar'
@@ -1219,7 +1221,7 @@ EOF
 			# uboot:  bin/kirkwood/uboot-kirkwood-goflexhome/openwrt-kirkwood-goflexhome-u-boot.kwb
 		;;
 		'Pandaboard')	# tested with: PandaBoard ES Rev B3
-			TARGET_SYMBOL='CONFIG_TARGET_omap_Default=y'
+			target_symbol='CONFIG_TARGET_omap_Default=y'
 			FILENAME_SYSUPGRADE='bla'
 			FILENAME_FACTORY='bla'
 			# openwrt-omap-Default-rootfs.tar.gz
@@ -1233,14 +1235,14 @@ EOF
 		'Beagleboard')
 		;;
 		'FritzBox 7170')
-			TARGET_SYMBOL='CONFIG_TARGET_ar7_Default=y'
+			target_symbol='CONFIG_TARGET_ar7_Default=y'
 			FILENAME_SYSUPGRADE='bla'
 			FILENAME_FACTORY='bla'
 		;;
 		'list')
 			case "$option" in
 				'plain'|'js'|'json')
-					FIRSTRUN=
+					firstrun=
 				;;
 				*)
 					log "supported models:"
@@ -1255,8 +1257,8 @@ EOF
 					'js'|'json')
 						# e.g. for 'typeahead.js'
 						# see: http://intercity-vpn.de/files/typeahead-test/html/
-						if [ -z "$FIRSTRUN" ]; then
-							FIRSTRUN='false'
+						if [ -z "$firstrun" ]; then
+							firstrun='false'
 							printf '%s' "var models = ['$line'"
 						else
 							printf '%s' ", '$line'"
@@ -1302,7 +1304,7 @@ EOF
 	#
 	# CONFIG_TARGET_ath79_generic_DEVICE_tplink_cpe510-v1 ->
 
-	case "$TARGET_SYMBOL" in
+	case "$target_symbol" in
 		*'x86_64='*)
 			ARCH='CONFIG_TARGET_x86_64'
 		;;
@@ -1310,12 +1312,12 @@ EOF
 			ARCH='CONFIG_TARGET_mpc85xx_p1010'
 		;;
 		*'_DEVICE_'*)
-			ARCH="$( echo "$TARGET_SYMBOL" | sed -n 's/^\(.*\)_DEVICE_.*/\1/p' )"
+			ARCH="$( echo "$target_symbol" | sed -n 's/^\(.*\)_DEVICE_.*/\1/p' )"
 		;;
 		*)
 			# CONFIG_TARGET_ramips_mt7620_MIWIFI-MINI=y ->
 			# CONFIG_TARGET_ramips_mt7620
-			ARCH="${TARGET_SYMBOL%_*}"
+			ARCH="${target_symbol%_*}"
 		;;
 	esac
 
@@ -1399,7 +1401,7 @@ EOF
 					;;
 				esac
 
-				log "device_symbol=$device_symbol TARGET_SYMBOL: $TARGET_SYMBOL FILENAME_SYSUPGRADE: $FILENAME_SYSUPGRADE"
+				log "device_symbol=$device_symbol TARGET_SYMBOL: $target_symbol FILENAME_SYSUPGRADE: $FILENAME_SYSUPGRADE"
 				# e.g. 'ramips_rt305x'
 				apply_symbol "CONFIG_TARGET_${ARCH}_DEVICE_$device_symbol=y"
 			;;
@@ -1407,11 +1409,11 @@ EOF
 				# https://bugs.lede-project.org/index.php?do=details&task_id=779
 				build 'defconfig'
 
-				apply_symbol "$TARGET_SYMBOL"
+				apply_symbol "$target_symbol"
 			;;
 		esac
 	else
-		apply_symbol "$TARGET_SYMBOL"	# e.g. CONFIG_TARGET_ar71xx_generic_TLWR1043=y
+		apply_symbol "$target_symbol"	# e.g. CONFIG_TARGET_ar71xx_generic_TLWR1043=y
 	fi
 
 	build 'defconfig'
@@ -1960,6 +1962,7 @@ usecase_hash()		# see: _firmware_get_usecase()
 
 copy_firmware_files()
 {
+	local newfile
 	local funcname='copy_firmware_files'
 	local attic="bin/$ARCH_MAIN/attic"
 	local file file_size checksum_md5 checksum_sha256 rootfs server_dir server file_squashfs
@@ -2105,8 +2108,8 @@ copy_firmware_files()
 						test -s "$FILE" || continue
 
 						UNIXTIME="$( date +%s -r "$FILE" )"
-						NEWFILE="$( echo "$UNIXTIME-$FILE" | tr '/' '-' )"
-						cp "$FILE" "$mylogdir/$NEWFILE"
+						newfile="$( echo "$UNIXTIME-$FILE" | tr '/' '-' )"
+						cp "$FILE" "$mylogdir/$newfile"
 					} done
 				}
 
@@ -2338,6 +2341,8 @@ cpu_load_integer()
 
 build()
 {
+	local prepare_duration
+	local line
 	local funcname='build'
 	local option="$1"
 	local make_verbose t1 t2 buildjobs commandline
@@ -2398,9 +2403,9 @@ build()
 			if make $make_verbose $commandline ; then
 				get_uptime_in_sec 't2'
 				BUILD_DURATION="$(   calc_time_diff "$t1" "$t2" )"
-				PREPARE_DURATION="$( calc_time_diff "$T0" "$t1" )"
+				prepare_duration="$( calc_time_diff "$T0" "$t1" )"
 
-				log "running 'make $commandline' lasts $BUILD_DURATION sec (+preparing $PREPARE_DURATION sec)"
+				log "running 'make $commandline' lasts $BUILD_DURATION sec (+preparing $prepare_duration sec)"
 
 				if [ "$FAIL" = 'true' ]; then
 					log "keeping state, so you can make changes and build again"
@@ -2625,6 +2630,8 @@ apply_kernelsymbol()
 
 apply_symbol()
 {
+	local version_kalua
+	local last_commit_unixtime_in_hours
 	local funcname='apply_symbol'
 	local symbol="$1"
 	local symbol_kernel="$2"
@@ -2647,7 +2654,7 @@ apply_symbol()
 			# is a short hash, e.g. 'ed0e11ci', this is enough:
 			# http://lkml.indiana.edu/hypermail/linux/kernel/1309.3/04147.html
 			cd $KALUA_DIRNAME || return
-			VERSION_KALUA="$( git log -1 --format=%h )"
+			version_kalua="$( git log -1 --format=%h )"
 			last_commit_unixtime="$( git log -1 --pretty=format:%ct )"
 			last_commit_unixtime_in_hours=$(( last_commit_unixtime / 3600 ))
 			last_commit_date="$( date -d @$last_commit_unixtime )"
@@ -2659,19 +2666,19 @@ apply_symbol()
 					hash="$( git rev-parse --short "$hash" )"
 
 					case "$hash" in
-						"$VERSION_KALUA"*)
+						"$version_kalua"*)
 							hash=
 						;;
 						*)
 							git checkout -b "$KALUA_DIRNAME@$hash" "$hash"
-							VERSION_KALUA="$hash"
+							version_kalua="$hash"
 						;;
 					esac
 				;;
 			esac
 
 			USECASE_DOWNLOAD="${USECASE}${USECASE+,}$KALUA_DIRNAME"
-			USECASE="${USECASE_DOWNLOAD}@$VERSION_KALUA"
+			USECASE="${USECASE_DOWNLOAD}@$version_kalua"
 
 			cd ..
 
@@ -2685,7 +2692,7 @@ apply_symbol()
 #				}
 #			} done
 
-			log "$KALUA_DIRNAME: adding ${KALUA_DIRNAME}-files @$VERSION_KALUA to custom-dir '$custom_dir/'"
+			log "$KALUA_DIRNAME: adding ${KALUA_DIRNAME}-files @$version_kalua to custom-dir '$custom_dir/'"
 			cd $KALUA_DIRNAME || return
 			find openwrt-addons/* -type f | while read -r file_original; do {
 				case "$file_original" in
@@ -3019,6 +3026,8 @@ serialize_comma_list()
 
 build_options_set()
 {
+	local needs_mii
+	local line
 	local funcname='build_options_set'
 	local options="$1"	# <usecase> or '-<usecase>'
 	local subcall="$2"	# <usecase> or 'hide'
@@ -3437,12 +3446,12 @@ build_options_set()
 					# to know, if somebody calls '_switch query_mii'
 					_switch()	# parser_ignore
 					{
-						[ "$1" = 'query_mii' ] && NEEDS_MII='true'
+						[ "$1" = 'query_mii' ] && needs_mii='true'
 					}		# parser_ignore
 
 					_switch_show
 
-					if [ -n "$NEEDS_MII" ]; then
+					if [ -n "$needs_mii" ]; then
 						# before r45995 it was: CONFIG_PACKAGE_mii-tool=y but 'musl' broke it - fixed with xy!
 						$funcname subcall 'CONFIG_PACKAGE_ethtool=y'
 					else
@@ -3794,7 +3803,7 @@ build_options_set()
 				apply_symbol kernel 'CONFIG_DEBUG_INFO is not set'
 				apply_symbol kernel 'CONFIG_ELF_CORE is not set'
 
-				# these are newer symbols than avove, which does the same:
+				# these are newer symbols than above, which does the same:
 				apply_symbol 'CONFIG_PKG_CHECK_FORMAT_SECURITY is not set'
 				apply_symbol 'CONFIG_KERNEL_ELF_CORE is not set'
 
@@ -4109,26 +4118,95 @@ list_shellfunctions()
 	grep -s '^[a-zA-Z_][a-zA-Z0-9_]*[ ]*()' "$file" | cut -d'(' -f1
 }
 
+check_scripts_require_tools()
+{
+	local funcname='check_scripts_require_tools'
+	local missing=0 tool bin hint node_path
+
+	for tool in file shfmt jq awk tidy php cppcheck node npm acorn; do
+		case "$tool" in
+			'file') hint="install Debian package: file" ;;
+			'shfmt') hint="install Debian package: shfmt (or ~/go/bin/shfmt)" ;;
+			'jq') hint="install Debian package: jq" ;;
+			'awk') hint="install Debian package: gawk or mawk" ;;
+			'tidy') hint="install Debian package: tidy" ;;
+			'php') hint="install Debian package: php-cli" ;;
+			'cppcheck') hint="install Debian package: cppcheck" ;;
+			'node') hint="install nodejs" ;;
+			'npm') hint="install npm" ;;
+			'acorn') hint="install acorn (e.g. npm install -g acorn)" ;;
+		esac
+
+		bin="$( command -v "$tool" 2>/dev/null )"
+		if [ "$tool" = 'shfmt' ] && [ -z "$bin" ] && [ -x "$HOME/go/bin/shfmt" ]; then
+			bin="$HOME/go/bin/shfmt"
+		fi
+
+		if [ -z "$bin" ]; then
+			log "[ERROR] missing required tool '$tool' - $hint"
+			missing=$(( missing + 1 ))
+			continue
+		fi
+
+		case "$tool" in
+			'shfmt')
+				"$bin" --help 2>&1 | grep -q -- '--to-json' || {
+					log "[ERROR] '$tool' does not support --to-json - $hint"
+					missing=$(( missing + 1 ))
+				}
+			;;
+			'awk')
+				"$bin" 'BEGIN { exit 0 }' >/dev/null 2>&1 || {
+					log "[ERROR] '$tool' is not working - $hint"
+					missing=$(( missing + 1 ))
+				}
+			;;
+			'acorn')
+				"$bin" --silent /dev/null >/dev/null 2>&1 || {
+					log "[ERROR] '$tool' is not working - $hint"
+					missing=$(( missing + 1 ))
+				}
+			;;
+			*)
+				"$bin" --version >/dev/null 2>&1 || {
+					log "[ERROR] '$tool' is broken - $hint"
+					missing=$(( missing + 1 ))
+				}
+			;;
+		esac
+	done
+
+	node_path="$( npm root --global 2>/dev/null )"
+	if [ -n "$node_path" ] && command -v node >/dev/null 2>&1; then
+		if ! NODE_PATH="$node_path${NODE_PATH:+:$NODE_PATH}" node -e 'require("cheerio")' >/dev/null 2>&1; then
+			log "[ERROR] node module 'cheerio' missing - install e.g.: npm install -g cheerio"
+			missing=$(( missing + 1 ))
+		fi
+	fi
+
+	if [ "$missing" -gt 0 ]; then
+		log "[ERROR] aborting: $missing required tool(s) missing or broken"
+		return 1
+	fi
+	return 0
+}
+
 check_javascript()
 {
 	local file="$1"
 	local mimetype="$2"
 
-	if command -v acorn >/dev/null; then
-		log "checking '$mimetype' / $file"
+	log "checking '$mimetype' / $file"
 
-		case "$file" in
-			*'googleclosure.'*|*'googleclosure_'*)
-				log "[OK] acorn/js-checker: ignoring '$file' FIXME"
-			;;
-			*)
-				acorn --silent "$file" || return 1
-				log "[OK] acorn/js-checker: $file"
-			;;
-		esac
-	else
-		log "[IGNORE] will NOT check '$mimetype' file '$file' - missing 'acorn'"
-	fi
+	case "$file" in
+		*'googleclosure.'*|*'googleclosure_'*)
+			log "[OK] acorn/js-checker: ignoring '$file' FIXME"
+		;;
+		*)
+			acorn --silent "$file" || return 1
+			log "[OK] acorn/js-checker: $file"
+		;;
+	esac
 }
 
 extract_javascript_and_check()
@@ -4165,11 +4243,16 @@ check_scripts()
 	local dir="$1"		# or file
 	local tempfile='/tmp/check_scripts'
 	local tempfile_functions="$tempfile.functions"
+	local tempfile_shell="$tempfile.shell"
+	local scope_checker scope_rc
 	local good='true'
 	local i=0
 	local file mimetype
 
+	check_scripts_require_tools || return 1
+
 	find "$dir" -type f -not -iwholename '*.git*' >"$tempfile"
+	: >"$tempfile_shell"
 
 	while read -r file; do {
 		mimetype="$( mimetype_get "$file" )"
@@ -4193,45 +4276,25 @@ check_scripts()
 				log "[OK] will NOT check empty file '$file'" debug
 			;;
 			'text/html')
-				if command -v tidy >/dev/null; then
-#					case "$( head -n1 "$file" )" in
-#						'<!DOCTYPE html>')
-#							log "[IGNORE] tidy/HTML5: '$file' see: http://foswiki.org/Tasks/Item13134"
-#						;;
-#						*)
-							case "$file" in
-								*'map1.html'|*'map2.html')
-									log "[IGNORE] will NOT check '$mimetype' file '$file' (special)"
-								;;
-								*)
-									log "html: checking '$mimetype' / $file"
-									tidy -errors "$file" || return 1
-									log "[OK] html-tidy: $file"
+				case "$file" in
+					*'map1.html'|*'map2.html')
+						log "[IGNORE] will NOT check '$mimetype' file '$file' (special)"
+					;;
+					*)
+						log "html: checking '$mimetype' / $file"
+						tidy -errors "$file" || return 1
+						log "[OK] html-tidy: $file"
 
-									extract_javascript_and_check "$file" || return 1
-								;;
-							esac
-#						;;
-#					esac
-				else
-					log "[IGNORE] will NOT check '$mimetype' file '$file' - missing 'tidy'"
-				fi
+						extract_javascript_and_check "$file" || return 1
+					;;
+				esac
 			;;
 			'text/x-php')
-				if command -v php >/dev/null; then
-					log "checking '$mimetype' / $file"
-					php --syntax-check "$file" || return 1
-				else
-					log "[IGNORE] will NOT check '$mimetype' file '$file' - missing 'php'"
-				fi
+				log "checking '$mimetype' / $file"
+				php --syntax-check "$file" || return 1
 			;;
 			'text/x-c'|'text/x-c++')
-				# cppcheck?
-				if command -v cppcheck >/dev/null; then
-					cppcheck "$file" || return 1
-				else
-					log "[IGNORE] will NOT check '$mimetype' file '$file' - missing 'cppcheck'"
-				fi
+				cppcheck "$file" || return 1
 			;;
 			'application/javascript')
 				check_javascript "$file" "$mimetype" || return 1
@@ -4251,6 +4314,7 @@ check_scripts()
 					break
 				}
 				i=$(( i + 1 ))
+				printf '%s\n' "$file" >>"$tempfile_shell"
 
 				list_shellfunctions "$file" >>"$tempfile_functions"
 			;;
@@ -4260,6 +4324,27 @@ check_scripts()
 		esac
 	} done <"$tempfile"
 
+	if [ "$good" = 'true' ] && [ -s "$tempfile_shell" ]; then
+		scope_checker='tests/check_variable_scope.sh'
+		if [ ! -x "$scope_checker" ] && [ -x "$( dirname "$0" )/../tests/check_variable_scope.sh" ]; then
+			scope_checker="$( dirname "$0" )/../tests/check_variable_scope.sh"
+		fi
+		if [ ! -x "$scope_checker" ]; then
+			log "[ERROR] missing variable-scope checker '$scope_checker'"
+			good='false'
+		else
+			log "checking variable scope with '$scope_checker'"
+			scope_rc=0
+			"$scope_checker" --list "$tempfile_shell" || scope_rc=$?
+			if [ "$scope_rc" -eq 0 ]; then
+				log "[OK] variable scope check passed"
+			else
+				log "[ERROR] variable scope check failed"
+				good='false'
+			fi
+		fi
+	fi
+
 	if [ "$good" = 'true' ]; then
 		[ ${i:=0} -eq 0 ] || {
 			log "[OK] checked $i shellfiles with $( wc -l 2>/dev/null <"$tempfile_functions" ) shell-functions"
@@ -4268,7 +4353,7 @@ check_scripts()
 		i=-1
 	fi
 
-	rm "$tempfile" "$tempfile_functions" 2>/dev/null
+	rm "$tempfile" "$tempfile_functions" "$tempfile_shell" 2>/dev/null
 	test $i -ge 0
 }
 

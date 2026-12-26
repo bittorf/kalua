@@ -107,7 +107,7 @@ _stopwatch_stop()		# OUT1: centyseconds = seconds/100
 	local object_type="$4"		# e.g. tickets
 
 	local up rest humanreadable file
-	local START END OUT INTEGER REST message speed
+	local start end out integer rest_centi message speed
 	local logprio='info'
 
 	read -r up rest </proc/uptime
@@ -154,36 +154,36 @@ _stopwatch_stop()		# OUT1: centyseconds = seconds/100
 		fi
 	fi
 
-	read -r START <"$file"
+	read -r start <"$file"
 	has "$option" 'interim' || rm "$file"
-	END="${up%.*}${up#*.}"
+	end="${up%.*}${up#*.}"
 
-	OUT=$(( END - START ))
-	REST=$(( OUT % 100 ))
-	[ $REST -lt 10 ] && REST="0$REST"
-	INTEGER=$(( OUT / 100 ))
+	out=$(( end - start ))
+	rest_centi=$(( out % 100 ))
+	[ $rest_centi -lt 10 ] && rest_centi="0$rest_centi"
+	integer=$(( out / 100 ))
 
-	[ $INTEGER -gt 60 ] && {
-		humanreadable="$( _stopwatch seconds2humanreadable $INTEGER )"
+	[ $integer -gt 60 ] && {
+		humanreadable="$( _stopwatch seconds2humanreadable $integer )"
 		humanreadable=" (${humanreadable})"
 
-		[ $INTEGER -gt 300 ] && logprio='alert'
+		[ $integer -gt 300 ] && logprio='alert'
 	}
 
 	test -n "$object_type" -a -n "$object_count" && {
 		isnumber "$object_count" && {
 			# 32 tickets / 12.12sec -> 3200 / 1212 = 2.64
-			divisor_valid "$OUT" || OUT=1
-			speed="$(( ${object_count}00 / OUT )).$(( ${object_count}00 % OUT ))"	# divisor_valid
+			divisor_valid "$out" || out=1
+			speed="$(( ${object_count}00 / out )).$(( ${object_count}00 % out ))"	# divisor_valid
 			message=" ($speed $object_type/sec)"
 		}
 	}
 
-	has "$option" 'seconds' && OUT="$INTEGER"
-	has "$option" 'humanreadable' && OUT="$( _stopwatch seconds2humanreadable "$INTEGER" )"
+	has "$option" 'seconds' && out="$integer"
+	has "$option" 'humanreadable' && out="$( _stopwatch seconds2humanreadable "$integer" )"
 	has "$option" 'speed' && echo "$speed"
-	has "$option" 'nolog' || _log it $funcname daemon $logprio "task '$context' lasts $INTEGER.$REST seconds${humanreadable}${message}"
-	has "$option" 'quiet' || echo "$OUT"
+	has "$option" 'nolog' || _log it $funcname daemon $logprio "task '$context' lasts $integer.$rest_centi seconds${humanreadable}${message}"
+	has "$option" 'quiet' || echo "$out"
 
 	return 0
 }

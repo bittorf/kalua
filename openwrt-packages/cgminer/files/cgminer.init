@@ -12,6 +12,7 @@ start() {
 
 	local _aa
 	local _mo
+	local pool1 params ntpd_ret
 
 	config_load cgminer
 
@@ -24,29 +25,29 @@ start() {
 	config_get _mo default more_options
 
 	if [ "$_pool1url" != "" -a "$_pool1user" != "" -a "$_pool1pw" != "" ]; then
-	    POOL1="-o $_pool1url -O $_pool1user:$_pool1pw"
+	    pool1="-o $_pool1url -O $_pool1user:$_pool1pw"
 	fi
 
-	PARAMS=" --lowmem $POOL1 --api-allow $_aa --api-listen $_mo"
+	params=" --lowmem $pool1 --api-allow $_aa --api-listen $_mo"
 
 	$APP --lowmem -q >/dev/null 2>&1
 	sleep 1
 
 	if [ ! -f /tmp/cgminer-ntpd-done ]; then
-		while [ "$NTPD_RET" != "0" ]; do
+		while [ "$ntpd_ret" != "0" ]; do
 			ntpd -d -n -q -N \
 			    -p 0.openwrt.pool.ntp.org \
 			    -p 1.openwrt.pool.ntp.org \
 			    -p 2.openwrt.pool.ntp.org \
 			    -p 3.openwrt.pool.ntp.org
 
-			NTPD_RET=$?
+			ntpd_ret=$?
 		done
 
 		touch /tmp/cgminer-ntpd-done
 	fi
 
-	start-stop-daemon -S -x $APP -p $PID_FILE -m -b -- $PARAMS
+	start-stop-daemon -S -x $APP -p $PID_FILE -m -b -- $params
 }
 
 stop() {

@@ -746,12 +746,12 @@ _watch_wifi_mode()		# check e.g. adhoc in config but managed in real?
 _watch_hanging_command()		# TODO: only look out for tasks in special_list (e.g. do not 'mdm')
 {
 	local funcname='watch_hanging_command'
-	local COMMAND="$1"						# e.g. wget|scp|mv|nc|olsrd|own_keyword
-	local COMMAND_PID="$2"						# e.g. direct PID or autoget if empty
-	local COMMAND_CMD foundpid
+	local command="$1"						# e.g. wget|scp|mv|nc|olsrd|own_keyword
+	local command_pid="$2"						# e.g. direct PID or autoget if empty
+	local command_cmd foundpid
 	local prio='alert'
 
-	[ "$COMMAND" = 'usual_suspects' ] && {
+	[ "$command" = 'usual_suspects' ] && {
 		_$funcname mv
 		_firmware get_usecase 'NAS' || _$funcname scp	# FIXME! why is scp (on NAS to other server) killed?
 		_$funcname wget
@@ -762,10 +762,10 @@ _watch_hanging_command()		# TODO: only look out for tasks in special_list (e.g. 
 
 	_system maintenance_window_active 'pppoe_reconnect' && prio='info'
 
-	if [ -z "$COMMAND_PID" ]; then
-		for COMMAND_PID in $( pidof "$COMMAND" ); do {
-			read -r COMMAND_CMD <"/proc/${COMMAND_PID:-empty_pid}/cmdline"
-			case "$COMMAND_CMD" in
+	if [ -z "$command_pid" ]; then
+		for command_pid in $( pidof "$command" ); do {
+			read -r command_cmd <"/proc/${command_pid:-empty_pid}/cmdline"
+			case "$command_cmd" in
 				*'user-agentAUDIOPLAYER-'*)
 					# see /etc/hotplug.d/button/events.sh
 				;;
@@ -788,61 +788,61 @@ _watch_hanging_command()		# TODO: only look out for tasks in special_list (e.g. 
 		}
 
 		[ $OPENWRT_REV -eq 0 ] && return 0		# FIXME! have seen bad hits, e.g. '/etc/init.d/mdm stop'
-		COMMAND="$( pid2taskname "$COMMAND_PID" )"
+		command="$( pid2taskname "$command_pid" )"
 	fi
 
-	read -r COMMAND_CMD <"/proc/${COMMAND_PID:-empty_pid}/cmdline"		# remember exact commandline
+	read -r command_cmd <"/proc/${command_pid:-empty_pid}/cmdline"		# remember exact commandline
 
-	local OLD_PID OLD_CMD FILE1 FILE2
-	FILE1="$TMPDIR/maybe_hanging_${COMMAND}_process_id"
-	FILE2="$TMPDIR/maybe_hanging_${COMMAND}_process_cmd"
+	local old_pid old_cmd file1 file2
+	file1="$TMPDIR/maybe_hanging_${command}_process_id"
+	file2="$TMPDIR/maybe_hanging_${command}_process_cmd"
 
-	[ -e "$FILE1" ] && read -r OLD_PID <$FILE1
-	[ -e "$FILE2" ] && read -r OLD_CMD <$FILE2
+	[ -e "$file1" ] && read -r old_pid <$file1
+	[ -e "$file2" ] && read -r old_cmd <$file2
 
-	_log it $funcname daemon debug "found '$COMMAND'-process pid: '$COMMAND_PID' / cmdline: '$COMMAND_CMD'"
+	_log it $funcname daemon debug "found '$command'-process pid: '$command_pid' / cmdline: '$command_cmd'"
 
-	case "$COMMAND" in
+	case "$command" in
 		cron|crond|*cron.taskplanner.default*)
 			# seen on vpn-server
-			_log it $funcname daemon info "ignoring COMMAND '$COMMAND'-process pid: '$COMMAND_PID' / cmdline: '$COMMAND_CMD'"
+			_log it $funcname daemon info "ignoring COMMAND '$command'-process pid: '$command_pid' / cmdline: '$command_cmd'"
 			return
 		;;
 	esac
 
-	if [ "$OLD_PID" = "$COMMAND_PID" ] && [ "$OLD_CMD" = "${COMMAND_CMD:-empty_cmd_line}" ]; then
-		if [ -e "/etc/init.d/$COMMAND" ]; then
-			_log it $funcname daemon info "executing /etc/init.d/$COMMAND stop"
-			/etc/init.d/$COMMAND stop
+	if [ "$old_pid" = "$command_pid" ] && [ "$old_cmd" = "${command_cmd:-empty_cmd_line}" ]; then
+		if [ -e "/etc/init.d/$command" ]; then
+			_log it $funcname daemon info "executing /etc/init.d/$command stop"
+			/etc/init.d/$command stop
 		else
-			_log it $funcname daemon info "killing '$COMMAND_CMD'"
-			kill $COMMAND_PID
+			_log it $funcname daemon info "killing '$command_cmd'"
+			kill $command_pid
 		fi
 
 		sleep 3
 
-		if [ -e "/proc/$COMMAND_PID" ]; then
-			_log it $funcname daemon $prio "still hanging, killing hard ('$COMMAND'/'$COMMAND_CMD')"
-			kill -9 $COMMAND_PID
+		if [ -e "/proc/$command_pid" ]; then
+			_log it $funcname daemon $prio "still hanging, killing hard ('$command'/'$command_cmd')"
+			kill -9 $command_pid
 			sleep 3
 
-			if [ -e "/proc/$COMMAND_PID" ]; then
+			if [ -e "/proc/$command_pid" ]; then
 				_system crashreboot 'task_hangs'
 				return 1
 			else
-				_$funcname $COMMAND
+				_$funcname $command
 			fi
 		else
-			_$funcname $COMMAND		# recheck
+			_$funcname $command		# recheck
 		fi
 
-		_log it $funcname daemon info "successfully killed '$COMMAND'-process"
+		_log it $funcname daemon info "successfully killed '$command'-process"
 		return 0
 	fi
 
-	_log it $funcname daemon debug "remember for next check pid '$COMMAND_PID' / '$COMMAND_CMD'"
-	[ -n "$COMMAND_PID" ] && echo >$FILE1 "$COMMAND_PID"
-	[ -n "$COMMAND_CMD" ] && echo >$FILE2 "$COMMAND_CMD"
+	_log it $funcname daemon debug "remember for next check pid '$command_pid' / '$command_cmd'"
+	[ -n "$command_pid" ] && echo >$file1 "$command_pid"
+	[ -n "$command_cmd" ] && echo >$file2 "$command_cmd"
 }
 
 _watch_flash_free_space()	# find / -xdev | while read L; do echo "$( _file size "$L" ) $L"; done | sort -n
@@ -1059,7 +1059,7 @@ _watch_dns_resolution()		# only with existing dnsmasq and reachable internet-gat
 				# nobody-pid = dhcp-script child
 				# after SIGUSR1 in syslog:
 				# dnsmasq[3843]: time 1415187118
-				# dnsmasq[3843]: cache size 1000, 0/0 cache insertions re-used unexpired cache entries.
+				# dnsmasq[3843]: cache size 1000, 0/0 cache insertions reused unexpired cache entries.
 				# dnsmasq[3843]: queries forwarded 65, queries answered locally 93
 				# dnsmasq[3843]: server 8.8.8.8#53: queries sent 65, retried or failed 0
 			else
@@ -1405,7 +1405,7 @@ _watch_sshd_or_telnet()
 	local option="$1"	# force or <empty>
 	local pid_ssh pid_telnetd ssh_binary ssh_name ssh_pidname
 
-	# e.g. called with 'force' in cgi-mode or on vpn-server regulary
+	# e.g. called with 'force' in cgi-mode or on vpn-server regularly
 	[ "$option" = 'force' ] || {
 		[ -e '/tmp/service_ssh_nowatching' ] && return
 	}
@@ -1494,7 +1494,7 @@ _watch_random_node_id()		# check if nodenumber/id is from random pool
 {
 	local option="$1"			# force
 	local funcname='watch_random_node_id'
-	local URL SSH_PUBKEY_FP DIRTY
+	local URL SSH_PUBKEY_FP dirty
 	local macfile='/www/monitoring.wifimac'
 
 	[ -e "$macfile" ] || return 1
@@ -1502,18 +1502,18 @@ _watch_random_node_id()		# check if nodenumber/id is from random pool
 	build_vars()
 	{
 		local wifimac; read -r wifimac <"$macfile"
-		local SSH_PUBKEY_FP_HEXONLY="$( _sanitizer run "$( _ssh key_public_fingerprint_get )" hex )"
-		local SSH_PUBKEY="$( _file convert_bin2hex "$( _ssh key_public_fingerprint_get keyfilename ).pub" )"
-		local SERVER_URL="$( uci get system.@monitoring[0].url )"
+		local ssh_pubkey_fp_hexonly="$( _sanitizer run "$( _ssh key_public_fingerprint_get )" hex )"
+		local ssh_pubkey="$( _file convert_bin2hex "$( _ssh key_public_fingerprint_get keyfilename ).pub" )"
+		local server_url="$( uci get system.@monitoring[0].url )"
 
-		echo "SSH_PUBKEY_FP=${SSH_PUBKEY_FP_HEXONLY}"	
-		echo "URL='$SERVER_URL/registrator/?WIFIMAC=${wifimac}&SSHPUBKEYFP=${SSH_PUBKEY_FP_HEXONLY}&SSHPUBKEY=${SSH_PUBKEY}'"
+		echo "SSH_PUBKEY_FP=${ssh_pubkey_fp_hexonly}"	
+		echo "URL='$server_url/registrator/?WIFIMAC=${wifimac}&SSHPUBKEYFP=${ssh_pubkey_fp_hexonly}&SSHPUBKEY=${ssh_pubkey}'"
 	}
 
-	_ipsystem get | grep -q ^'NODE_NUMBER_RANDOM=true' && DIRTY=1
-	[ -z "$WIFIADR" ] && DIRTY=	# FIXME! we have valid nodes without wifi...
+	_ipsystem get | grep -q ^'NODE_NUMBER_RANDOM=true' && dirty=1
+	[ -z "$WIFIADR" ] && dirty=	# FIXME! we have valid nodes without wifi...
 
-	if [ "$DIRTY" = "1" ]; then
+	if [ "$dirty" = "1" ]; then
 		eval "$( build_vars )"
 		_log it $funcname daemon info "detected ID from random pool or a changed nodenumber - registering official ID from '$URL'"
 
@@ -1642,6 +1642,7 @@ _watch_counter()		# call: _watch counter "/tmp/mycounter" increment 1 max 10 || 
 
 _watch_topusage_task()
 {
+	local task
 	local funcname='watch_topusage_task'
 	local call_reason="$1"
 	local file="$TMPDIR/${funcname}_$$"
@@ -2344,6 +2345,7 @@ _watch_olsrstuff()
 
 _watch_lowmem_freemem()
 {
+	local rootethernet
 	local markerfile="$TMPDIR/watch_lowmem_freemem"
 
 	[ -e "$markerfile" ] && return 0
@@ -2390,8 +2392,8 @@ _watch_lowmem_freemem()
 		fi
 	}
 
-	ROOTETHERNET="$( echo $LANDEV | cut -d'.' -f1 )"	# eth0.1 -> eth0
-	ip link set dev $ROOTETHERNET txqueuelen 32
+	rootethernet="$( echo $LANDEV | cut -d'.' -f1 )"	# eth0.1 -> eth0
+	ip link set dev $rootethernet txqueuelen 32
 
 	touch "/tmp/service_ssh_nowatching"
 	killall dropbear

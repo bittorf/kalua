@@ -93,6 +93,7 @@ EOF
 
 build_package_mydesign()
 {
+	local myfile
 	local network="$1"
 	local version="$2"
 	local name='mydesign'
@@ -100,8 +101,8 @@ build_package_mydesign()
 	local file="${name}_${version}.ipk"
 	local url='http://www.datenkiste.org/cgi-bin/gitweb.cgi'
 
-	local BW="$HOME/Desktop/bittorf_wireless"
-	local BASE
+	local bw="$HOME/Desktop/bittorf_wireless"
+	local base
 
 	mkdir -p "$working_dir"
 	cd "$working_dir" || return 1
@@ -116,9 +117,9 @@ build_package_mydesign()
 
 	copy_favicon_bittorf()
 	{
-		local FAVDEST="www/favicon.ico"
+		local favdest="www/favicon.ico"
 
-		cp $HOME/Desktop/bittorf_wireless/vorlagen/grafiken/weblogin/favicon.ico $FAVDEST || echo "error favicon?!"
+		cp $HOME/Desktop/bittorf_wireless/vorlagen/grafiken/weblogin/favicon.ico $favdest || echo "error favicon?!"
 	}
 
 	copy_favicon_freifunk()
@@ -128,41 +129,41 @@ build_package_mydesign()
 
 	copy_flags()		# fixme! jp=ja,dk=da
 	{
-		local DIR="$BW/vorlagen/grafiken/weblogin/flaggen"
+		local dir="$bw/vorlagen/grafiken/weblogin/flaggen"
 
-		cp $DIR/flag_de.gif 				www/images/
-		cp $DIR/flag_en.gif 				www/images/
-		cp $DIR/flag_fr.gif				www/images/
-		cp $DIR/flag_ru.gif				www/images/
-		cp $DIR/flag_dk.gif				www/images/flag_da.gif
-		cp $DIR/flag_jp_16x12_2colors_websafe.gif	www/images/flag_ja.gif
+		cp $dir/flag_de.gif 				www/images/
+		cp $dir/flag_en.gif 				www/images/
+		cp $dir/flag_fr.gif				www/images/
+		cp $dir/flag_ru.gif				www/images/
+		cp $dir/flag_dk.gif				www/images/flag_da.gif
+		cp $dir/flag_jp_16x12_2colors_websafe.gif	www/images/flag_ja.gif
 	}
 
 	copy_terms_of_use()
 	{
-		local USERDIR="$1"
-		local DATE="$( date '+%Y %b %d' )"	# TODO: Maerz
-		local SHORT_LANG FILE
+		local userdir="$1"
+		local date="$( date '+%Y %b %d' )"	# TODO: Maerz
+		local short_lang meta_file
 
-		cp "$USERDIR/rules_meta_de.txt"	"www/images/weblogin_rules_de_meta"
-		cp "$USERDIR/rules_meta_en.txt"	"www/images/weblogin_rules_en_meta"
-		cp "$USERDIR/rules_meta_fr.txt"	"www/images/weblogin_rules_fr_meta"
+		cp "$userdir/rules_meta_de.txt"	"www/images/weblogin_rules_de_meta"
+		cp "$userdir/rules_meta_en.txt"	"www/images/weblogin_rules_en_meta"
+		cp "$userdir/rules_meta_fr.txt"	"www/images/weblogin_rules_fr_meta"
 
 		for LANG in de en fr; do {
-			FILE="www/images/weblogin_rules_${LANG}_meta"
-			grep -q ^"ERSTELLUNGSZEIT=" "$FILE" && {
-				sed -i '/^ERSTELLUNGSZEIT=/d' "$FILE"
+			meta_file="www/images/weblogin_rules_${LANG}_meta"
+			grep -q ^"ERSTELLUNGSZEIT=" "$meta_file" && {
+				sed -i '/^ERSTELLUNGSZEIT=/d' "$meta_file"
 			}
 
-			echo "ERSTELLUNGSZEIT='$DATE'" >>"$FILE"
+			echo "ERSTELLUNGSZEIT='$date'" >>"$meta_file"
 		} done
 
 		for LANG in deutsch-ISO_8859-1 english-ISO_8859-1 france-ISO_8859-15; do {
-			SHORT_LANG="$( echo $LANG | cut -b1-2 )"
-			FILE="$BW/vorlagen/nutzungsbedingungen/nutzungsbedingungen_$LANG.txt"
-			DEST="www/images/weblogin_rules_${SHORT_LANG}.txt"
+			short_lang="$( echo $LANG | cut -b1-2 )"
+			meta_file="$bw/vorlagen/nutzungsbedingungen/nutzungsbedingungen_$LANG.txt"
+			DEST="www/images/weblogin_rules_${short_lang}.txt"
 
-			sed "s/\${ERSTELLUNGSZEIT}/$DATE/g" "$FILE" >"$DEST"
+			sed "s/\${ERSTELLUNGSZEIT}/$date/g" "$meta_file" >"$DEST"
 		} done
 	}
 
@@ -176,7 +177,7 @@ build_package_mydesign()
 	{
 		copy_flags			|| die 1
 		copy_favicon_bittorf		|| die 2
-		copy_terms_of_use "$BASE"	|| die 3
+		copy_terms_of_use "$base"	|| die 3
 	}
 
 	case "$network" in
@@ -184,7 +185,7 @@ build_package_mydesign()
 			# idea:
 			# uses flags=standard favicon=standard usageterms=standard ...
 
-			copy_essentials "$BASE"
+			copy_essentials "$base"
 			# /www/images/weblogin/flag_[de|en|fr].gif	# copy_flags	// Sprach-Symbole (deutsch koennte die Flagge ch|at|de sein?)
 			# userdb_login_template.pdf
 
@@ -200,403 +201,403 @@ build_package_mydesign()
 			# /www/images/weblogin_rules_[de|en|fr].txt	# copy_terms_of_use
 		;;
 		elephant)
-			BASE="$BW/kunden/Hotel_Elephant/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/Hotel_Elephant/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/landing_page.txt"	  	www/images/
-			cp "$BASE/logo.gif"			www/images/
-			cp "$BASE/button_login_de.gif" 		www/images/button_login_de.gif
+			cp "$base/landing_page.txt"	  	www/images/
+			cp "$base/logo.gif"			www/images/
+			cp "$base/button_login_de.gif" 		www/images/button_login_de.gif
 		;;
 		galerie)
-			BASE="$BW/kunden/galeriehotel,leipzigerhof/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/galeriehotel,leipzigerhof/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/button_login_de.gif"	www/images/button_login_de.gif
-			cp "$BASE/landing_page.txt" 	www/images/
-			cp "$BASE/logo.gif"		www/images/
-			cp "$BASE/logo2.gif"		www/images/
-			cp "$BASE/bgcolor.txt"		www/images/
+			cp "$base/button_login_de.gif"	www/images/button_login_de.gif
+			cp "$base/landing_page.txt" 	www/images/
+			cp "$base/logo.gif"		www/images/
+			cp "$base/logo2.gif"		www/images/
+			cp "$base/bgcolor.txt"		www/images/
 		;;
 		zumnorde)
-			BASE="$BW/kunden/Hotel_Zumnorde/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/Hotel_Zumnorde/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/button_login_de.gif"			www/images/button_login_de.gif
-			cp "$BASE/landing_page.txt" 			www/images/
+			cp "$base/button_login_de.gif"			www/images/button_login_de.gif
+			cp "$base/landing_page.txt" 			www/images/
 			#cp "$BASE/logo.gif"				www/images/
-			cp "$BASE/logo-zumnorde_aus_eps_320px.gif"	www/images/logo.gif
+			cp "$base/logo-zumnorde_aus_eps_320px.gif"	www/images/logo.gif
 		;;
 		versilia|versiliawe|versiliaje)							# fixme! loginbutton?
-			BASE="$BW/kunden/versilia/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/versilia/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp $BASE/logo.gif				www/images/
-			cp $BASE/landing_page.txt			www/images/landing_page.txt
+			cp $base/logo.gif				www/images/
+			cp $base/landing_page.txt			www/images/landing_page.txt
 		;;
 		ejbw)
-			BASE="$BW/kunden/EJBW/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/EJBW/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp $BASE/button_login_de.gif		www/images/
-			cp $BASE/logo.gif			www/images/logo.gif
-			cp $BASE/bgcolor.txt			www/images/bgcolor.txt
+			cp $base/button_login_de.gif		www/images/
+			cp $base/logo.gif			www/images/logo.gif
+			cp $base/bgcolor.txt			www/images/bgcolor.txt
 		;;
 		rehungen)
-			BASE="$BW/kunden/Breitband-Rehungen/grafiken/weblogin/"
-			copy_essentials "$BASE"
+			base="$bw/kunden/Breitband-Rehungen/grafiken/weblogin/"
+			copy_essentials "$base"
 
-			cp $BASE/button_login_de.gif				www/images/
-			cp $BASE/rehungen_logo_transparent_32cols_220px.gif	www/images/logo.gif
-			cp $BASE/bgcolor.txt					www/images/bgcolor.txt
+			cp $base/button_login_de.gif				www/images/
+			cp $base/rehungen_logo_transparent_32cols_220px.gif	www/images/logo.gif
+			cp $base/bgcolor.txt					www/images/bgcolor.txt
 		;;
 		aschbach)
-			BASE="$BW/kunden/cans-niko_jovicevic/Berghotel_Aschbach_WLAN-System/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/cans-niko_jovicevic/Berghotel_Aschbach_WLAN-System/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp $BASE/loginbutton.gif					www/images/button_login_de.gif
-			cp $BASE/logo-Aschbach_transparent_cropped_400px_16cols.gif	www/images/logo.gif
-			cp $BASE/bgcolor.txt						www/images/bgcolor.txt
+			cp $base/loginbutton.gif					www/images/button_login_de.gif
+			cp $base/logo-Aschbach_transparent_cropped_400px_16cols.gif	www/images/logo.gif
+			cp $base/bgcolor.txt						www/images/bgcolor.txt
 		;;
 		abtpark)
-			BASE="$BW/kunden/Abtnaundorfer_Park/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/Abtnaundorfer_Park/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/button_login_de.gif"			www/images/button_login_de.gif
-			cp "$BASE/logo.gif"				www/images/logo.gif
-			cp "$BASE/bgcolor.txt"				www/images/bgcolor.txt
-			cp "$BASE/font_face.txt"			www/images/font_face.txt
-			cp "$BASE/font_color.txt"			www/images/font_color.txt
+			cp "$base/button_login_de.gif"			www/images/button_login_de.gif
+			cp "$base/logo.gif"				www/images/logo.gif
+			cp "$base/bgcolor.txt"				www/images/bgcolor.txt
+			cp "$base/font_face.txt"			www/images/font_face.txt
+			cp "$base/font_color.txt"			www/images/font_color.txt
 		;;
 		dummy)
-			BASE="$BW/vorlagen/weblogin_design/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/vorlagen/weblogin_design/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/button_login_de.gif"			www/images/button_login_de.gif
-			cp "$BASE/logo.gif"				www/images/logo.gif
-			cp "$BASE/bgcolor.txt"				www/images/bgcolor.txt
-			cp "$BASE/font_face.txt"			www/images/font_face.txt
-			cp "$BASE/font_color.txt"			www/images/font_color.txt
+			cp "$base/button_login_de.gif"			www/images/button_login_de.gif
+			cp "$base/logo.gif"				www/images/logo.gif
+			cp "$base/bgcolor.txt"				www/images/bgcolor.txt
+			cp "$base/font_face.txt"			www/images/font_face.txt
+			cp "$base/font_color.txt"			www/images/font_color.txt
 		;;
 		schoeneck)
 			# glob does not work otherwise
-			for BASE in "$BW/kunden/IFA Sch"*"neck/grafiken/weblogin";do :;done
-			copy_essentials "$BASE"
+			for base in "$bw/kunden/IFA Sch"*"neck/grafiken/weblogin";do :;done
+			copy_essentials "$base"
 
-			cp "$BASE/button_login_de.gif"			www/images/button_login_de.gif
-			cp "$BASE/logo.gif"				www/images/logo.gif
-			cp "$BASE/bgcolor.txt"				www/images/bgcolor.txt
-			cp "$BASE/font_face.txt"			www/images/font_face.txt
-			cp "$BASE/font_color.txt"			www/images/font_color.txt
+			cp "$base/button_login_de.gif"			www/images/button_login_de.gif
+			cp "$base/logo.gif"				www/images/logo.gif
+			cp "$base/bgcolor.txt"				www/images/bgcolor.txt
+			cp "$base/font_face.txt"			www/images/font_face.txt
+			cp "$base/font_color.txt"			www/images/font_color.txt
 		;;
 		dhsylt)
-			BASE="$BW/kunden/dorfhotel_sylt/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/dorfhotel_sylt/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/button_login_de.gif"			www/images/button_login_de.gif
-			cp "$BASE/generic-dorfhotel.gif"		www/images/logo.gif
-			cp "$BASE/bgcolor.txt"				www/images/bgcolor.txt
-			cp "$BASE/font_face.txt"			www/images/font_face.txt
-			cp "$BASE/font_color.txt"			www/images/font_color.txt
+			cp "$base/button_login_de.gif"			www/images/button_login_de.gif
+			cp "$base/generic-dorfhotel.gif"		www/images/logo.gif
+			cp "$base/bgcolor.txt"				www/images/bgcolor.txt
+			cp "$base/font_face.txt"			www/images/font_face.txt
+			cp "$base/font_color.txt"			www/images/font_color.txt
 		;;
 		xoai)
-			BASE="$BW/kunden/hotel_xoai_vietnam/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/hotel_xoai_vietnam/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/button_login.gif"			www/images/button_login_de.gif
-			cp "$BASE/logo.gif"				www/images/logo.gif
-			cp "$BASE/bgcolor.txt"				www/images/bgcolor.txt
-			cp "$BASE/font_face.txt"			www/images/font_face.txt
-			cp "$BASE/font_color.txt"			www/images/font_color.txt
+			cp "$base/button_login.gif"			www/images/button_login_de.gif
+			cp "$base/logo.gif"				www/images/logo.gif
+			cp "$base/bgcolor.txt"				www/images/bgcolor.txt
+			cp "$base/font_face.txt"			www/images/font_face.txt
+			cp "$base/font_color.txt"			www/images/font_color.txt
 		;;
 		ibfleesensee)
-			BASE="$BW/kunden/tui-iberotel_fleesensee/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/tui-iberotel_fleesensee/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/button_login_de.gif"			www/images/button_login_de.gif
-			cp "$BASE/logo.gif"				www/images/logo.gif
-			cp "$BASE/bgcolor.txt"				www/images/bgcolor.txt
-			cp "$BASE/font_face.txt"			www/images/font_face.txt
-			cp "$BASE/font_color.txt"			www/images/font_color.txt
+			cp "$base/button_login_de.gif"			www/images/button_login_de.gif
+			cp "$base/logo.gif"				www/images/logo.gif
+			cp "$base/bgcolor.txt"				www/images/bgcolor.txt
+			cp "$base/font_face.txt"			www/images/font_face.txt
+			cp "$base/font_color.txt"			www/images/font_color.txt
 		;;
 		dhfleesensee)
-			BASE="$BW/kunden/Dorfhotel Fleesensee/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/Dorfhotel Fleesensee/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/button_login_de.gif"			www/images/button_login_de.gif
-			cp "$BASE/logo_dorfhotel_fleesensee.gif"	www/images/logo.gif
-			cp "$BASE/bgcolor.txt"				www/images/bgcolor.txt
-			cp "$BASE/font_face.txt"			www/images/font_face.txt
-			cp "$BASE/font_color.txt"			www/images/font_color.txt
+			cp "$base/button_login_de.gif"			www/images/button_login_de.gif
+			cp "$base/logo_dorfhotel_fleesensee.gif"	www/images/logo.gif
+			cp "$base/bgcolor.txt"				www/images/bgcolor.txt
+			cp "$base/font_face.txt"			www/images/font_face.txt
+			cp "$base/font_color.txt"			www/images/font_color.txt
 		;;
 		fparkssee)
-			BASE="$BW/kunden/ferienpark_scharmuetzelsee/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/ferienpark_scharmuetzelsee/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/loginbutton.gif"			www/images/button_login_de.gif
-			cp "$BASE/logo.gif"				www/images/logo.gif
-			cp "$BASE/bgcolor.txt"				www/images/bgcolor.txt
+			cp "$base/loginbutton.gif"			www/images/button_login_de.gif
+			cp "$base/logo.gif"				www/images/logo.gif
+			cp "$base/bgcolor.txt"				www/images/bgcolor.txt
 		;;
 		olympia)
-			BASE="$BW/kunden/cans-niko_jovicevic/Hotel-Olympia_Muenchen/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/cans-niko_jovicevic/Hotel-Olympia_Muenchen/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/button_login_de.gif"		www/images/button_login_de.gif
-			cp "$BASE/olympia-crop.gif"		www/images/logo2.gif
-			cp "$BASE/balken.gif"			www/images/logo.gif
-			cp "$BASE/bgcolor.txt"			www/images/bgcolor.txt
-			cp "$BASE/font_face.txt"		www/images/font_face.txt
-			cp "$BASE/font_color.txt"		www/images/font_color.txt
+			cp "$base/button_login_de.gif"		www/images/button_login_de.gif
+			cp "$base/olympia-crop.gif"		www/images/logo2.gif
+			cp "$base/balken.gif"			www/images/logo.gif
+			cp "$base/bgcolor.txt"			www/images/bgcolor.txt
+			cp "$base/font_face.txt"		www/images/font_face.txt
+			cp "$base/font_color.txt"		www/images/font_color.txt
 		;;
 		spbansin)
-			BASE="$BW/Akquise/Angebote_Ferienparks/Bansin/Seepark Bansin/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/Akquise/Angebote_Ferienparks/Bansin/Seepark Bansin/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/button_login_de.gif"						www/images/button_login_de.gif
-			cp "$BASE/logo_seepark_bansin_crop_190px_alpha.gif"			www/images/logo.gif
-			cp "$BASE/font_face.txt"						www/images/font_face.txt
-			cp "$BASE/font_color.txt"						www/images/font_color.txt
+			cp "$base/button_login_de.gif"						www/images/button_login_de.gif
+			cp "$base/logo_seepark_bansin_crop_190px_alpha.gif"			www/images/logo.gif
+			cp "$base/font_face.txt"						www/images/font_face.txt
+			cp "$base/font_color.txt"						www/images/font_color.txt
 		;;
 		itzehoe)
-			BASE="$BW/kunden/stadtwerke_itzehoe/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/stadtwerke_itzehoe/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp $BASE/loginbutton_orangerot.gif					www/images/button_login_de.gif
-			cp $BASE/einzellogo_01_crop_16cols.gif					www/images/logo.gif
-			cp $BASE/font_face.txt							www/images/font_face.txt
-			cp $BASE/font_color.txt							www/images/font_color.txt
+			cp $base/loginbutton_orangerot.gif					www/images/button_login_de.gif
+			cp $base/einzellogo_01_crop_16cols.gif					www/images/logo.gif
+			cp $base/font_face.txt							www/images/font_face.txt
+			cp $base/font_color.txt							www/images/font_color.txt
 		;;
 		tkolleg)
-			BASE="$BW/kunden/Thueringenkolleg/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/Thueringenkolleg/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp $BASE/loginbutton.gif						www/images/button_login_de.gif
-			cp $BASE/tkolleg-merged-cropped.gif					www/images/logo.gif
-			cp $BASE/bgcolor.txt							www/images/bgcolor.txt
-			cp $BASE/font_face.txt							www/images/font_face.txt
-			cp $BASE/font_color.txt							www/images/font_color.txt
+			cp $base/loginbutton.gif						www/images/button_login_de.gif
+			cp $base/tkolleg-merged-cropped.gif					www/images/logo.gif
+			cp $base/bgcolor.txt							www/images/bgcolor.txt
+			cp $base/font_face.txt							www/images/font_face.txt
+			cp $base/font_color.txt							www/images/font_color.txt
 		;;
 		hotello-*)
 			case "$network" in
 				*K80)
-					BASE="$BW/kunden/cans-niko_jovicevic/Hotello_K80-WLAN-System/grafiken/weblogin"
+					base="$bw/kunden/cans-niko_jovicevic/Hotello_K80-WLAN-System/grafiken/weblogin"
 				;;
 				*B01)
-					BASE="$BW/kunden/cans-niko_jovicevic/Hotello_B01-WLAN-System/grafiken/weblogin"
+					base="$bw/kunden/cans-niko_jovicevic/Hotello_B01-WLAN-System/grafiken/weblogin"
 				;;
 				*F22)
-					BASE="$BW/kunden/cans-niko_jovicevic/Hotello_F22-WLAN-System/grafiken/weblogin"
+					base="$bw/kunden/cans-niko_jovicevic/Hotello_F22-WLAN-System/grafiken/weblogin"
 				;;
 				*H09)
-					BASE="$BW/kunden/cans-niko_jovicevic/Hotello_H09-WLAN-System/grafiken/weblogin"
+					base="$bw/kunden/cans-niko_jovicevic/Hotello_H09-WLAN-System/grafiken/weblogin"
 				;;
 				*)
-					BASE="$BW/kunden/cans-niko_jovicevic/Hotello_H09-WLAN-System/grafiken/weblogin"
+					base="$bw/kunden/cans-niko_jovicevic/Hotello_H09-WLAN-System/grafiken/weblogin"
 				;;
 			esac
 
-			copy_essentials "$BASE"
+			copy_essentials "$base"
 
-			cp $BASE/button_login_de2_grau.gif					www/images/button_login_de.gif
-			cp $BASE/Logo_Hotello_Gruppe_Blau_negativ_PANTONE_crop_251px.gif	www/images/logo.gif
-			cp $BASE/bgcolor-dunkelblau.txt						www/images/bgcolor.txt
-			cp $BASE/font_face.txt							www/images/font_face.txt
-			cp $BASE/font_color.txt							www/images/font_color.txt
+			cp $base/button_login_de2_grau.gif					www/images/button_login_de.gif
+			cp $base/Logo_Hotello_Gruppe_Blau_negativ_PANTONE_crop_251px.gif	www/images/logo.gif
+			cp $base/bgcolor-dunkelblau.txt						www/images/bgcolor.txt
+			cp $base/font_face.txt							www/images/font_face.txt
+			cp $base/font_color.txt							www/images/font_color.txt
 		;;
 		limona)
-			BASE="$BW/kunden/limona_weimar/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/limona_weimar/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp $BASE/loginbutton.gif						www/images/button_login_de.gif
-			cp $BASE/logo_16cols.gif						www/images/logo.gif
+			cp $base/loginbutton.gif						www/images/button_login_de.gif
+			cp $base/logo_16cols.gif						www/images/logo.gif
 #			cp $BASE/font_face.txt							www/images/font_face.txt
 #			cp $BASE/font_color.txt							www/images/font_color.txt
 		;;
 		shankar)
-			BASE="$BW/kunden/shankar_peerthy/africa/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/shankar_peerthy/africa/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp $BASE/adtag.js							www/advertisement.js
-			cp $BASE/button_login_de.gif						www/images/button_login_de.gif
-			cp $BASE/WiCloud_switzerlang_16cols.gif					www/images/logo.gif
-			cp $BASE/font_face.txt							www/images/font_face.txt
-			cp $BASE/font_color.txt							www/images/font_color.txt
+			cp $base/adtag.js							www/advertisement.js
+			cp $base/button_login_de.gif						www/images/button_login_de.gif
+			cp $base/WiCloud_switzerlang_16cols.gif					www/images/logo.gif
+			cp $base/font_face.txt							www/images/font_face.txt
+			cp $base/font_color.txt							www/images/font_color.txt
 		;;
 		cupandcoffee)
-			BASE="$BW/kunden/cup_und_coffee/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/cup_und_coffee/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp $BASE/loginbutton.gif						www/images/button_login_de.gif
-			cp $BASE/coffee_small.gif						www/images/logo.gif
-			cp $BASE/font_face.txt							www/images/font_face.txt
-			cp $BASE/font_color.txt							www/images/font_color.txt
+			cp $base/loginbutton.gif						www/images/button_login_de.gif
+			cp $base/coffee_small.gif						www/images/logo.gif
+			cp $base/font_face.txt							www/images/font_face.txt
+			cp $base/font_color.txt							www/images/font_color.txt
 		;;
 		preskil)
-			BASE="$BW/kunden/shankar_peerthy/mauritius/preskil/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/shankar_peerthy/mauritius/preskil/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp $BASE/loginbutton_orangerot.gif					www/images/button_login_de.gif
-			cp $BASE/logo.gif							www/images/logo.gif
-			cp $BASE/logo3.gif							www/images/logo3.gif
-			cp $BASE/font_face.txt							www/images/font_face.txt
-			cp $BASE/font_color.txt							www/images/font_color.txt
+			cp $base/loginbutton_orangerot.gif					www/images/button_login_de.gif
+			cp $base/logo.gif							www/images/logo.gif
+			cp $base/logo3.gif							www/images/logo3.gif
+			cp $base/font_face.txt							www/images/font_face.txt
+			cp $base/font_color.txt							www/images/font_color.txt
 		;;
 		satama)
-			BASE="$BW/kunden/SATAMA/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/SATAMA/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp $BASE/loginbutton.gif					www/images/button_login_de.gif
-			cp $BASE/satama-logo_crop_217px.gif				www/images/logo.gif
-			cp $BASE/bgcolor.txt						www/images/bgcolor.txt
+			cp $base/loginbutton.gif					www/images/button_login_de.gif
+			cp $base/satama-logo_crop_217px.gif				www/images/logo.gif
+			cp $base/bgcolor.txt						www/images/bgcolor.txt
 		;;
 		castelfalfi)
-			BASE="$BW/kunden/castelfalfi/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/castelfalfi/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp $BASE/button_login_de.gif	www/images/
-			cp $BASE/logo.gif		www/images/logo.gif
-			cp "$BASE/bgcolor.txt"		www/images/bgcolor.txt
-			cp "$BASE/font_face.txt"	www/images/font_face.txt
-			cp "$BASE/font_color.txt"	www/images/font_color.txt
+			cp $base/button_login_de.gif	www/images/
+			cp $base/logo.gif		www/images/logo.gif
+			cp "$base/bgcolor.txt"		www/images/bgcolor.txt
+			cp "$base/font_face.txt"	www/images/font_face.txt
+			cp "$base/font_color.txt"	www/images/font_color.txt
 		;;
 		marinabh)
-			BASE="$BW/kunden/marina-boltenhagen/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/marina-boltenhagen/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp $BASE/button_login_de.gif	www/images/
-			cp $BASE/logo.gif		www/images/logo.gif
-			cp "$BASE/bgcolor.txt"		www/images/bgcolor.txt
-			cp "$BASE/font_face.txt"	www/images/font_face.txt
-			cp "$BASE/font_color.txt"	www/images/font_color.txt
+			cp $base/button_login_de.gif	www/images/
+			cp $base/logo.gif		www/images/logo.gif
+			cp "$base/bgcolor.txt"		www/images/bgcolor.txt
+			cp "$base/font_face.txt"	www/images/font_face.txt
+			cp "$base/font_color.txt"	www/images/font_color.txt
 		;;
 		boltenhagendh)
-			BASE="$BW/kunden/tui-boltenhagen/dorfhotel/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/tui-boltenhagen/dorfhotel/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp $BASE/button_login_de.gif	www/images/
-			cp $BASE/logo.gif		www/images/logo.gif
-			cp "$BASE/bgcolor.txt"		www/images/bgcolor.txt
-			cp "$BASE/font_face.txt"	www/images/font_face.txt
-			cp "$BASE/font_color.txt"	www/images/font_color.txt
+			cp $base/button_login_de.gif	www/images/
+			cp $base/logo.gif		www/images/logo.gif
+			cp "$base/bgcolor.txt"		www/images/bgcolor.txt
+			cp "$base/font_face.txt"	www/images/font_face.txt
+			cp "$base/font_color.txt"	www/images/font_color.txt
 		;;
 		giancarlo)
-			BASE="$BW/kunden/Giancarlo/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/Giancarlo/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp $BASE/button_login_de.gif	www/images/
-			cp $BASE/logo.gif		www/images/logo.gif
-			cp "$BASE/bgcolor.txt"		www/images/bgcolor.txt
-			cp "$BASE/font_face.txt"	www/images/font_face.txt
-			cp "$BASE/font_color.txt"	www/images/font_color.txt
+			cp $base/button_login_de.gif	www/images/
+			cp $base/logo.gif		www/images/logo.gif
+			cp "$base/bgcolor.txt"		www/images/bgcolor.txt
+			cp "$base/font_face.txt"	www/images/font_face.txt
+			cp "$base/font_color.txt"	www/images/font_color.txt
 		;;
 		palais)
-			BASE="$BW/kunden/palais_altstadt/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/palais_altstadt/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp $BASE/button_login_de.gif	www/images/
-			cp $BASE/logo.gif		www/images/logo.gif
-			cp "$BASE/bgcolor.txt"		www/images/bgcolor.txt
-			cp "$BASE/font_face.txt"	www/images/font_face.txt
-			cp "$BASE/font_color.txt"	www/images/font_color.txt
+			cp $base/button_login_de.gif	www/images/
+			cp $base/logo.gif		www/images/logo.gif
+			cp "$base/bgcolor.txt"		www/images/bgcolor.txt
+			cp "$base/font_face.txt"	www/images/font_face.txt
+			cp "$base/font_color.txt"	www/images/font_color.txt
 		;;
 		malchowit)
-			BASE="$BW/kunden/malchowit/wlan-installationen/zimmer_mellentin/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/malchowit/wlan-installationen/zimmer_mellentin/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp $BASE/button_login_de.gif	www/images/
-			cp $BASE/logo.gif		www/images/logo.gif
-			cp "$BASE/bgcolor.txt"		www/images/bgcolor.txt
-			cp "$BASE/font_face.txt"	www/images/font_face.txt
-			cp "$BASE/font_color.txt"	www/images/font_color.txt
+			cp $base/button_login_de.gif	www/images/
+			cp $base/logo.gif		www/images/logo.gif
+			cp "$base/bgcolor.txt"		www/images/bgcolor.txt
+			cp "$base/font_face.txt"	www/images/font_face.txt
+			cp "$base/font_color.txt"	www/images/font_color.txt
 		;;
 		leonardo)
-			BASE="$BW/kunden/Leonardo_Leipzig/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/Leonardo_Leipzig/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp $BASE/button_login_de.gif			www/images/
-			cp $BASE/logo_leonardo_Symbol_16cols.gif	www/images/logo.gif
+			cp $base/button_login_de.gif			www/images/
+			cp $base/logo_leonardo_Symbol_16cols.gif	www/images/logo.gif
 		;;
 		lisztwe)
-			BASE="$BW/kunden/Messepark Leipzig Markkleeberg/Hotel_Liszt/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/Messepark Leipzig Markkleeberg/Hotel_Liszt/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/logo.gif"		www/images/logo.gif
-			cp "$BASE/loginbutton.gif"	www/images/button_login_de.gif
-			cp "$BASE/landing_page.txt"	www/images/
+			cp "$base/logo.gif"		www/images/logo.gif
+			cp "$base/loginbutton.gif"	www/images/button_login_de.gif
+			cp "$base/landing_page.txt"	www/images/
 		;;
 		adagio)
-			BASE="$BW/kunden/Messepark Leipzig Markkleeberg/Hotel_Adagio/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/Messepark Leipzig Markkleeberg/Hotel_Adagio/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/logo.gif"		www/images/logo.gif
-			cp "$BASE/loginbutton.gif"	www/images/button_login_de.gif
-			cp "$BASE/landing_page.txt"	www/images
-			cp "$BASE/bgcolor.txt"		www/images
+			cp "$base/logo.gif"		www/images/logo.gif
+			cp "$base/loginbutton.gif"	www/images/button_login_de.gif
+			cp "$base/landing_page.txt"	www/images
+			cp "$base/bgcolor.txt"		www/images
 		;;
 		berlinle)
-			BASE="$BW/kunden/hotel_berlin_in_leipzig/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/hotel_berlin_in_leipzig/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/logo.gif"		www/images/logo.gif
-			cp "$BASE/loginbutton.gif"	www/images/button_login_de.gif
-			cp "$BASE/landing_page.txt"	www/images
-			cp "$BASE/bgcolor.txt"		www/images
+			cp "$base/logo.gif"		www/images/logo.gif
+			cp "$base/loginbutton.gif"	www/images/button_login_de.gif
+			cp "$base/landing_page.txt"	www/images
+			cp "$base/bgcolor.txt"		www/images
 		;;
 		marinapark)
-			BASE="$BW/kunden/dancenter_marinapark/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/dancenter_marinapark/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/DanCenter-Logo_GIF_transparent_crop_220px_8cols.GIF"	www/images/logo.gif
-			cp "$BASE/loginbutton.gif"					www/images/button_login_de.gif
-			cp "$BASE/landing_page.txt"					www/images
-			cp "$BASE/bgcolor.txt"						www/images
+			cp "$base/DanCenter-Logo_GIF_transparent_crop_220px_8cols.GIF"	www/images/logo.gif
+			cp "$base/loginbutton.gif"					www/images/button_login_de.gif
+			cp "$base/landing_page.txt"					www/images
+			cp "$base/bgcolor.txt"						www/images
 		;;
 		vivaldi)
-			BASE="$BW/kunden/vivaldi hotel/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/vivaldi hotel/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/logo_alt.gif"					www/images/logo.gif
+			cp "$base/logo_alt.gif"					www/images/logo.gif
 #			cp "$BASE/logo-vivaldi_hotel_leipzig_optimized.gif"	www/images/logo.gif
-			cp "$BASE/loginbutton.gif"				www/images/button_login_de.gif
-			cp "$BASE/landing_page.txt"				www/images
-			cp "$BASE/bgcolor.txt"					www/images
+			cp "$base/loginbutton.gif"				www/images/button_login_de.gif
+			cp "$base/landing_page.txt"				www/images
+			cp "$base/bgcolor.txt"					www/images
 		;;
 		apphalle)
-			BASE="$BW/kunden/Messepark Leipzig Markkleeberg/AppartementhausHalle/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/Messepark Leipzig Markkleeberg/AppartementhausHalle/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/logo.gif"		www/images/logo.gif
-			cp "$BASE/loginbutton.gif"	www/images/button_login_de.gif
-			cp "$BASE/landing_page.txt"	www/images/
+			cp "$base/logo.gif"		www/images/logo.gif
+			cp "$base/loginbutton.gif"	www/images/button_login_de.gif
+			cp "$base/landing_page.txt"	www/images/
 		;;
 		sachsenhausen)
-			BASE="$BW/kunden/elektro-schaefer/breitband_sachsenhausen/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/elektro-schaefer/breitband_sachsenhausen/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/logo.gif"				www/images/logo.gif
-			cp "$BASE/loginbutton.gif"			www/images/button_login_de.gif
-			cp "$BASE/landing_page.txt"			www/images/
-			cp "$BASE/rules_meta_de.txt"			www/images/weblogin_rules_de_meta
-			cp "$BASE/rules_meta_en.txt"			www/images/weblogin_rules_en_meta
-			cp "$BASE/rules_meta_fr.txt"			www/images/weblogin_rules_fr_meta
+			cp "$base/logo.gif"				www/images/logo.gif
+			cp "$base/loginbutton.gif"			www/images/button_login_de.gif
+			cp "$base/landing_page.txt"			www/images/
+			cp "$base/rules_meta_de.txt"			www/images/weblogin_rules_de_meta
+			cp "$base/rules_meta_en.txt"			www/images/weblogin_rules_en_meta
+			cp "$base/rules_meta_fr.txt"			www/images/weblogin_rules_fr_meta
 
-			cp "$BW/vorlagen/nutzungsbedingungen/nutzungsbedingungen_deutsch-ISO_8859-1.txt"	www/images/weblogin_rules_de.txt
-			cp "$BW/vorlagen/nutzungsbedingungen/nutzungsbedingungen_english-ISO_8859-1.txt"	www/images/weblogin_rules_en.txt
-			cp "$BW/vorlagen/nutzungsbedingungen/nutzungsbedingungen_france-ISO_8859-15.txt"	www/images/weblogin_rules_fr.txt
+			cp "$bw/vorlagen/nutzungsbedingungen/nutzungsbedingungen_deutsch-ISO_8859-1.txt"	www/images/weblogin_rules_de.txt
+			cp "$bw/vorlagen/nutzungsbedingungen/nutzungsbedingungen_english-ISO_8859-1.txt"	www/images/weblogin_rules_en.txt
+			cp "$bw/vorlagen/nutzungsbedingungen/nutzungsbedingungen_france-ISO_8859-15.txt"	www/images/weblogin_rules_fr.txt
 		;;
 		paltstadt)
-			BASE="$BW/kunden/Elektro-Steinmetz/Pension_Altstadt/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/Elektro-Steinmetz/Pension_Altstadt/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/logo.gif"			www/images/logo.gif
-			cp "$BASE/loginbutton.gif"		www/images/button_login_de.gif
-			cp "$BASE/bgcolor.txt"			www/images/
+			cp "$base/logo.gif"			www/images/logo.gif
+			cp "$base/loginbutton.gif"		www/images/button_login_de.gif
+			cp "$base/bgcolor.txt"			www/images/
 		;;
 		liszt28)
 ##			BASE="$BW/kunden/liszt28/weblogin"
 #			BASE="$BW/kunden/liszt28/weblogin/lalaba"
 #			BASE="$BW/kunden/liszt28/weblogin/barcamp2012"
-			BASE="$BW/kunden/liszt28/weblogin/schlachthof"
-			copy_essentials "$BASE"
+			base="$bw/kunden/liszt28/weblogin/schlachthof"
+			copy_essentials "$base"
 
 #			wget -O www/images/logo.gif http://heartbeat.piratenfreifunk.de/images/logos_merged.png
 #			cp "$BASE/foto-liszt28-vorderansicht.gif"	www/images/logo.gif
@@ -607,32 +608,32 @@ build_package_mydesign()
 #			echo "http://google.de/search?q=piraten+freifunk" >www/images/landing_page.txt
 
 #			cp "$BASE/background_body_crop_400px.gif"	www/images/logo.gif
-			cp "$BASE/image-schlacht001-schrift-440px-16cols.gif"	www/images/logo.gif	|| die
+			cp "$base/image-schlacht001-schrift-440px-16cols.gif"	www/images/logo.gif	|| die
 #			cp "$BASE/logo.gif"				www/images/logo.gif
-			cp "$BASE/loginbutton.gif"			www/images/button_login_de.gif	|| die
-			cp "$BASE/bgcolor.txt"				www/images/			|| die
+			cp "$base/loginbutton.gif"			www/images/button_login_de.gif	|| die
+			cp "$base/bgcolor.txt"				www/images/			|| die
 #			cp "$BASE/landing_page.txt"			www/images/
 #			cp "$BASE/font_face.txt"			www/images/
 #			cp "$BASE/font_color.txt"			www/images/
 		;;
 		monami)
-			BASE="$BW/kunden/monami/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/monami/grafiken/weblogin"
+			copy_essentials "$base"
 
-			cp "$BASE/monami-haus-64col.gif"	www/images/logo.gif
-			cp "$BASE/button_login_de.gif"		www/images/button_login_de.gif
-			cp "$BASE/landing_page.txt"		www/images/
+			cp "$base/monami-haus-64col.gif"	www/images/logo.gif
+			cp "$base/button_login_de.gif"		www/images/button_login_de.gif
+			cp "$base/landing_page.txt"		www/images/
 		;;
 		ffweimar)
-			BASE="$BW/kunden/weimarnetz/grafiken/weblogin"
-			copy_essentials "$BASE"
+			base="$bw/kunden/weimarnetz/grafiken/weblogin"
+			copy_essentials "$base"
 
 #			cp "$BASE/weimarnetz-mittelalter.jpg"			www/images/intro.jpg
-			cp "$BASE/schaeuble/head.gif"				www/
-			cp "$BASE/schaeuble/watching.js"			www/
+			cp "$base/schaeuble/head.gif"				www/
+			cp "$base/schaeuble/watching.js"			www/
 #			cp "$BASE/logocontest-itten-brahm17-transparent.gif"	www/images/logo.gif			# really?
-			cp "$BASE/ulis_logo.gif"				www/images/logo.gif
-			cp "$BASE/button_login_de.gif"				www/images/button_login_de.gif		# really?
+			cp "$base/ulis_logo.gif"				www/images/logo.gif
+			cp "$base/button_login_de.gif"				www/images/button_login_de.gif		# really?
 
 
 			# http://wireless.subsignal.org/index.php?title=Bild:Falke16.jpg
@@ -660,9 +661,9 @@ build_package_mydesign()
 	}
 
 	echo
-	find www/ -type f | while read -r MYFILE; do {
-		file -i "$MYFILE" | grep -q ': image/' && {
-			echo "$( file -b "$MYFILE" )	$MYFILE"
+	find www/ -type f | while read -r myfile; do {
+		file -i "$myfile" | grep -q ': image/' && {
+			echo "$( file -b "$myfile" )	$myfile"
 		}
 	} done
 	echo

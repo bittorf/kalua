@@ -156,41 +156,41 @@ _log_it()				# CALL: _log it my_function_name daemon info "mytext"
 		_log shell_is_interactive || return 0
 	}
 
-	local FATHER_PROCESS="$0"
-	local FUNCTION="$1"		# name of function, from where call was invoked
-	local FACILITY="$2"		# source = kern,user,mail,daemon,syslog,lpr,news,uucp,cron,authpriv,local0-7
-	local PRIO="$3"			# emerg,alert,crit,err,warning,notice,info,debug,sms	// nonstandard: sms
-	local MESSAGE="$4"		# humanreadable verbose message, all is syslog-alike
+	local father_process="$0"
+	local function="$1"		# name of function, from where call was invoked
+	local facility="$2"		# source = kern,user,mail,daemon,syslog,lpr,news,uucp,cron,authpriv,local0-7
+	local prio="$3"			# emerg,alert,crit,err,warning,notice,info,debug,sms	// nonstandard: sms
+	local message="$4"		# humanreadable verbose message, all is syslog-alike
 	local message_sms="$5"
 	local phonenumber="$6"
-	local PERMLOG_RAM="$TMPDIR/everlasting_syslog.txt"
+	local permlog_ram="$TMPDIR/everlasting_syslog.txt"
 	local log_ramfree log_uptime log_date i list message_to_send username password sms_header dest text
 
-	[ -z "$MESSAGE" ] && {		# from stdin (pipe into function)
-		while read -r MESSAGE; do {
-			_log it "$FUNCTION" "$FACILITY" "$PRIO" "STDIN${i}: ${MESSAGE:-stdin_was_empty}"
+	[ -z "$message" ] && {		# from stdin (pipe into function)
+		while read -r message; do {
+			_log it "$function" "$facility" "$prio" "STDIN${i}: ${message:-stdin_was_empty}"
 			i=$(( ${i:-1} + 1 ))
 		} done
 
 		return 0
 	}
 
-	case "$FUNCTION" in
+	case "$function" in
 		'inittab'*|'uci_commit')
-			echo "$0: $FUNCTION() $MESSAGE" >/dev/console
+			echo "$0: $function() $message" >/dev/console
 		;;
 		*)
 			case "$0" in
 				*'apply_profile'*)
-					echo "$0: $FUNCTION() $MESSAGE" >/dev/console
+					echo "$0: $function() $message" >/dev/console
 				;;
 			esac
 		;;
 	esac
 
-	case "$FUNCTION" in
+	case "$function" in
 		'firmware'*)
-			_log debug "${HOSTNAME:-box} $FATHER_PROCESS: $FUNCTION: $MESSAGE"
+			_log debug "${HOSTNAME:-box} $father_process: $function: $message"
 		;;
 	esac
 
@@ -201,16 +201,16 @@ _log_it()				# CALL: _log it my_function_name daemon info "mytext"
 
 	mem_uptime_and_date()
 	{
-		echo "log_ramfree=${log_mem:-$( _system ram_free )}"
+		echo "log_ramfree=${log_ramfree:-$( _system ram_free )}"
 		echo "log_uptime=${log_uptime:-$( _system uptime sec )}"
 		echo "log_date='${log_date:-$( _system date )}'"
 	}
 
-	case "$PRIO" in
+	case "$prio" in
 		debug|emerg|alert|crit|sms)			# idea: [ $log_ramfree -lt 999999 ] && PRIO="alert"
 			eval $( mem_uptime_and_date )
 
-			[ "$PRIO" = 'sms' ] && {
+			[ "$prio" = 'sms' ] && {
 				if [ -n "$phonenumber" ]; then
 					list="$phonenumber"
 				else
@@ -225,34 +225,34 @@ _log_it()				# CALL: _log it my_function_name daemon info "mytext"
 				if [ -n "$message_sms" ]; then
 					message_to_send="$message_sms"
 					sms_header=
-					local stack_funcname="$FUNCTION"
-					FUNCTION=
+					local stack_funcname="$function"
+					function=
 				else
-					message_to_send="$MESSAGE"
+					message_to_send="$message"
 					sms_header="$( _system date humanreadable )${CONFIG_PROFILE%_*} $HOSTNAME ip:$ANYADR up:${log_uptime}s "
-					FUNCTION="$FUNCTION "
+					function="$function "
 				fi
 
 				for dest in $list; do {
-					_sms send $dest "${sms_header}${FUNCTION}${message_to_send}" '' $username $password
+					_sms send $dest "${sms_header}${function}${message_to_send}" '' $username $password
 				} done
 
-				[ -n "$stack_funcname" ] && FUNCTION="$stack_funcname"
-				PRIO='alert'
+				[ -n "$stack_funcname" ] && function="$stack_funcname"
+				prio='alert'
 			}
 
-			[ "$PRIO" != 'debug' ] && {
+			[ "$prio" != 'debug' ] && {
 ####
-				text="$log_date ' [up ${log_uptime}s $log_ramfree bytes free] $FATHER_PROCESS [$FACILITY.$PRIO] $FUNCTION() $MESSAGE"
+				text="$log_date ' [up ${log_uptime}s $log_ramfree bytes free] $father_process [$facility.$prio] $function() $message"
 
 				if [ $( _system flash_free ) -gt 150 ]; then
 					# write to logfile in flash, which is not lost after reboot
 					echo >>$PERMLOG "$text"
 				else
-					echo >>$PERMLOG_RAM "$text"
+					echo >>$permlog_ram "$text"
 				fi
 
-				MESSAGE="$( _sanitizer run "$MESSAGE" strip_newlines )"
+				message="$( _sanitizer run "$message" strip_newlines )"
 				text="$( _sanitizer run "$text" shellsafe urlvalue )"
 				echo >>"$TMPDIR/ARCHIV_MONITORING" "log=$text&time=$( _system date unixtime )"
 				touch "$TMPDIR/SEND_ALIVE_FAILED"
@@ -262,10 +262,10 @@ _log_it()				# CALL: _log it my_function_name daemon info "mytext"
 
 	_log shell_is_interactive && {
 		eval $( mem_uptime_and_date )
-		FATHER_PROCESS="TERM:$TERM $0"
+		father_process="TERM:$TERM $0"
 		# output to STDERR
 ###
-		echo 1>&2 "$log_date ' [up ${log_uptime}s $log_ramfree bytes free] $FATHER_PROCESS [$FACILITY.$PRIO] $FUNCTION() $MESSAGE"
+		echo 1>&2 "$log_date ' [up ${log_uptime}s $log_ramfree bytes free] $father_process [$facility.$prio] $function() $message"
 	}
 
 	[ $OPENWRT_REV -lt 41037 ] && {
@@ -273,13 +273,13 @@ _log_it()				# CALL: _log it my_function_name daemon info "mytext"
 		pidof procd syslogd >/dev/null || {
 			eval $( mem_uptime_and_date )
 ###
-			text="$log_date ' [up ${log_uptime}s $log_ramfree bytes free] $FACILITY.$PRIO"
-			text="$text fff+ $FATHER_PROCESS $FUNCTION() $MESSAGE"
+			text="$log_date ' [up ${log_uptime}s $log_ramfree bytes free] $facility.$prio"
+			text="$text fff+ $father_process $function() $message"
 			echo >>'/tmp/messages' "$text"
 		}
 	}
 
-	logger -t "kalua: $FATHER_PROCESS" -p "${FACILITY}.${PRIO}" -- "$FUNCTION() $MESSAGE"
+	logger -t "kalua: $father_process" -p "${facility}.${prio}" -- "$function() $message"
 }
 
 _log_append_info()

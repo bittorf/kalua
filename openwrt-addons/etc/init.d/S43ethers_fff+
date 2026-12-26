@@ -94,15 +94,16 @@ build_network_clients()		# build a fgrep-able list, for fast seeking 'is ipX a c
 
 build_hosts()				# SENSE: modulary builds /etc/local.hosts
 {
+	local boxname vpn_server
 	local funcname='build_hosts'
 	local local_hosts='/etc/local.hosts'
-	local SUB_PATH='/tmp'
-	local SUB_DROP="$SUB_PATH/hosts.drop"
-	local SUB_VIRT="$SUB_PATH/hosts.virtual"
-	local SUB_WIFI="$SUB_PATH/hosts.wifi"
-	local SUB_LAN="$SUB_PATH/hosts.lan"
-	local DOMAIN="$( uci get dhcp.@dnsmasq[0].domain )"
-	local LINE file
+	local sub_path='/tmp'
+	local sub_drop="$sub_path/hosts.drop"
+	local sub_virt="$sub_path/hosts.virtual"
+	local sub_wifi="$sub_path/hosts.wifi"
+	local sub_lan="$sub_path/hosts.lan"
+	local domain_main="$( uci get dhcp.@dnsmasq[0].domain )"
+	local line file
 
 	case "$1" in
 		'join')
@@ -111,9 +112,9 @@ build_hosts()				# SENSE: modulary builds /etc/local.hosts
 				ln -s "$TMPDIR/local.hosts" "$local_hosts"
 			}
 
-			_log it $funcname daemon debug "joining '$SUB_LAN', '$SUB_WIFI', '$SUB_VIRT', '$SUB_DROP' to '$local_hosts'"
+			_log it $funcname daemon debug "joining '$sub_lan', '$sub_wifi', '$sub_virt', '$sub_drop' to '$local_hosts'"
 
-			for file in HEADER "$SUB_VIRT" "$SUB_LAN" "$SUB_WIFI" "$SUB_DROP"; do {
+			for file in HEADER "$sub_virt" "$sub_lan" "$sub_wifi" "$sub_drop"; do {
 				[ "$file" = 'HEADER' ] && echo "# generated from $0"
 				[ -e "$file" ] && {
 					echo "# --- BEGIN: $file ($( wc -l <"$file" ) lines)"
@@ -126,95 +127,95 @@ build_hosts()				# SENSE: modulary builds /etc/local.hosts
 		'wifi')
 			# on OS-X the client accept this build hostname, e.g.: user-wifi7-n387.lan
 			DEFAULT='user'
-			DOMAIN="$( uci get dhcp.@dnsmasq[0].domain )"
+			domain_main="$( uci get dhcp.@dnsmasq[0].domain )"
 			CLIENT=0
 			MODE="$1"
 
-			while read -r LINE; do {
+			while read -r line; do {
 				CLIENT=$(( CLIENT + 1 ))
 
 				OLDIFS="$IFS"
 				IFS=";"
-				explode $LINE
+				explode $line
 				IFS="$OLDIFS"
 
 				OUT="$( grep "\-${MODE}${CLIENT}\-" /etc/ethers )" # exists in /etc/ethers?
 
 				if [ -z "$OUT" ]; then				# anonymous without hard /etc/ethers entry
-					echo "$1 ${DEFAULT}-${MODE}${CLIENT}-n$NODENUMBER.$DOMAIN ${DEFAULT}-${MODE}${CLIENT}-n$NODENUMBER"
+					echo "$1 ${DEFAULT}-${MODE}${CLIENT}-n$NODENUMBER.$domain_main ${DEFAULT}-${MODE}${CLIENT}-n$NODENUMBER"
 				else						# is in /etc/ethers
 					echo "$1 $(echo "$OUT" | cut -d" " -f2) $(echo "$OUT" | cut -d" " -f2 | cut -d"." -f1)" 	
 				fi
-			} done <"/tmp/CLIENTS_WIFI" >>$SUB_WIFI
+			} done <"/tmp/CLIENTS_WIFI" >>$sub_wifi
 		;;
 		'lan')
 			[ -n "$WANADR" ] && {
 				echo "# --- BEGIN: wan"
-				echo "$WANADR $HOSTNAME.$DOMAIN $HOSTNAME"
+				echo "$WANADR $HOSTNAME.$domain_main $HOSTNAME"
 				echo "# --- READY: wan"
-			} >>$SUB_LAN
+			} >>$sub_lan
 
 			# on OS-X the client accept this build hostname, e.g.: user-lan7-n387.lan
 			DEFAULT='user'
-			DOMAIN="$( uci -q get dhcp.@dnsmasq[0].domain )"
+			domain_main="$( uci -q get dhcp.@dnsmasq[0].domain )"
 			CLIENT=0
 			MODE="$1"
 
-			while read -r LINE; do {
+			while read -r line; do {
 				CLIENT=$(( CLIENT + 1 ))
 
 				OLDIFS="$IFS"
 				IFS=";"
-				explode $LINE
+				explode $line
 				IFS="$OLDIFS"
 
 				OUT="$( grep "\-${MODE}${CLIENT}\-" /etc/ethers )"	# exists in /etc/ethers?
 
 				if [ -z "$OUT" ]; then					# anonymous without hard /etc/ethers entry
-					echo "$1 ${DEFAULT}-${MODE}${CLIENT}-n$NODENUMBER.$DOMAIN ${DEFAULT}-${MODE}${CLIENT}-n$NODENUMBER"
+					echo "$1 ${DEFAULT}-${MODE}${CLIENT}-n$NODENUMBER.$domain_main ${DEFAULT}-${MODE}${CLIENT}-n$NODENUMBER"
 				else							# is in /etc/ethers
 					echo "$1 $(echo "$OUT" | cut -d" " -f2) $(echo "$OUT" | cut -d" " -f2 | cut -d"." -f1)"
 				fi
-			} done <"/tmp/CLIENTS_LAN" >>$SUB_LAN
+			} done <"/tmp/CLIENTS_LAN" >>$sub_lan
 		;;
 		'virtual')
-			echo  >$SUB_VIRT "# for necessary lookups and safe reaching of device"
-			echo >>$SUB_VIRT "255.255.255.255 anyhost.$DOMAIN anyhost"
-			echo >>$SUB_VIRT "127.0.0.1 localhost.$DOMAIN localhost"
+			echo  >$sub_virt "# for necessary lookups and safe reaching of device"
+			echo >>$sub_virt "255.255.255.255 anyhost.$domain_main anyhost"
+			echo >>$sub_virt "127.0.0.1 localhost.$domain_main localhost"
 
 			[ -n "$LANADR" -a -n "$LANNET" ] && {
-				echo >>$SUB_VIRT "$LANNET local_lannet.$DOMAIN local_lannet"
+				echo >>$sub_virt "$LANNET local_lannet.$domain_main local_lannet"
 			}
 
 			[ -n "$WANADR" -a -n "$WANNET" ] && {
-				echo >>$SUB_VIRT "$WANNET local_wannet.$DOMAIN local_wannet"
+				echo >>$sub_virt "$WANNET local_wannet.$domain_main local_wannet"
 			}
 
 			[ -n "$WIFINET" ] && {
-				echo >>$SUB_VIRT "$WIFINET local_wifinet.$DOMAIN local_wifinet"
-				echo >>$SUB_VIRT
+				echo >>$sub_virt "$WIFINET local_wifinet.$domain_main local_wifinet"
+				echo >>$sub_virt
 			}
 
 			for ADR in $LANADR; do {
 				# the first is taken from OLSR-nameservice_plugin
-				for BOXNAME in $HOSTNAME ping gateway kiste box router internet weimarnetz hotel login dorfhotel www; do {
-					echo >>$SUB_VIRT "$ADR ${BOXNAME}.$DOMAIN $BOXNAME"
+				for boxname in $HOSTNAME ping gateway kiste box router internet weimarnetz hotel login dorfhotel www; do {
+					echo >>$sub_virt "$ADR ${boxname}.$domain_main $boxname"
 				} done
 			} done
 
-			[ -n "$WIFIADR" ] && echo >>$SUB_VIRT "$WIFIADR mywifi.$DOMAIN mywifi"
+			[ -n "$WIFIADR" ] && echo >>$sub_virt "$WIFIADR mywifi.$domain_main mywifi"
 
-			VPN_SERVER="$( uci -q get system.@vpn[0].ipaddr )"
-			VPN_SERVER="77.87.48.19"				# FIXME!
+			vpn_server="$( uci -q get system.@vpn[0].ipaddr )"
+			vpn_server="77.87.48.19"				# FIXME!
 
-			echo >>$SUB_VIRT
-			echo >>$SUB_VIRT "$VPN_SERVER rootserver.$DOMAIN rootserver"
-			echo >>$SUB_VIRT "$VPN_SERVER vpnserver.$DOMAIN vpnserver"
-			echo >>$SUB_VIRT "$VPN_SERVER vpn.$DOMAIN vpn"
+			echo >>$sub_virt
+			echo >>$sub_virt "$vpn_server rootserver.$domain_main rootserver"
+			echo >>$sub_virt "$vpn_server vpnserver.$domain_main vpnserver"
+			echo >>$sub_virt "$vpn_server vpn.$domain_main vpn"
 
 			[ -f "$TMPDIR/own_dns_overrides.txt" ] && {
-				while read -r LINE; do {
-					echo >>$SUB_VIRT "$LINE"	# e.g. IP + DNSNAME
+				while read -r line; do {
+					echo >>$sub_virt "$line"	# e.g. IP + DNSNAME
 				} done <"$TMPDIR/own_dns_overrides.txt"
 			}
 
@@ -225,108 +226,109 @@ build_hosts()				# SENSE: modulary builds /etc/local.hosts
 			# echo >>$SUB_VIRT "$VPN_SERVER news.weimarnetz.de"
 		;;
 		'drop')
-			local LIST='/etc/hosts.drop'		# see fff-adblock-list.ipk, list of bad domains
+			local list='/etc/hosts.drop'		# see fff-adblock-list.ipk, list of bad domains
 
-			echo  >$SUB_DROP "# for dropping known advertisement servers, see: '$LIST'"
-			echo >>$SUB_DROP "# (1.1.0.0/20 gets REJECTed, range is enough for ~4096 hosts)"
+			echo  >$sub_drop "# for dropping known advertisement servers, see: '$list'"
+			echo >>$sub_drop "# (1.1.0.0/20 gets REJECTed, range is enough for ~4096 hosts)"
 
 			if bool_true 'firewall.@adblock[0].enabled'; then
-	                        bool_true 'system.@community[0].splash' && LIST="$LIST forbidden:community_splash_active"
-	                        [ -n "$LOWMEM" ] && LIST="$LIST forbidden:lowmem"
+	                        bool_true 'system.@community[0].splash' && list="$list forbidden:community_splash_active"
+	                        [ -n "$LOWMEM" ] && list="$list forbidden:lowmem"
 	                else
-	                        LIST="$LIST forbidden:adblock_disabled"
+	                        list="$list forbidden:adblock_disabled"
 			fi
 
-			if [ -e "$LIST" ]; then
+			if [ -e "$list" ]; then
 				_log it $funcname daemon info "building drop-list"
 			else
-				_log it $funcname daemon info "[OK] drop-list not exists '$LIST' - do nothing"
+				_log it $funcname daemon info "[OK] drop-list not exists '$list' - do nothing"
 				return 0
 			fi
 
-			local X=0
-			local Y=0
-			local COUNT=0
-			local LINE
+			local x=0
+			local y=0
+			local count=0
+			local line
 
 			add_domain_to_blocklist()
 			{
 				local domain="$1"
 
-				Y=$(( Y + 1 ))
-				case "$Y" in
+				y=$(( y + 1 ))
+				case "$y" in
 					255)
-						Y=1
-						X=$(( X + 1 ))
-						COUNT=$(( COUNT + 255 ))
+						y=1
+						x=$(( x + 1 ))
+						count=$(( count + 255 ))
 					;;
 				esac
 
 				# e.g. '1.1.5.200 www.ebay.de'
 				# and packetfilter knows, that this range must be dropped
-				printf '%s\n' "1.1.$X.$Y $domain" >>"$SUB_DROP"
+				printf '%s\n' "1.1.$x.$y $domain" >>"$sub_drop"
 			}
 
 			_stopwatch start 'adblock'
-			while read -r LINE; do add_domain_to_blocklist "$LINE"; done <"$LIST"
+			while read -r line; do add_domain_to_blocklist "$line"; done <"$list"
 			_stopwatch stop 'adblock' quiet
 
 			# https://github.com/WindowsLies/BlockWindows/blob/master/hosts-dnsmasq
 			# wget -qO - https://raw.githubusercontent.com/WindowsLies/BlockWindows/master/hosts-dnsmasq | cut -d'/' -f2
 			# http://serverfault.com/questions/219806/how-to-block-completely-windows-update-on-my-network
 			bool_true 'firewall.@adblock[0].windowsupdate' && {
-				echo >>$SUB_DROP "# block windows-update and telemetrie"
+				echo >>$sub_drop "# block windows-update and telemetrie"
 
-				for LINE in sbfunservice-mirror.cc \
+				for line in sbfunservice-mirror.cc \
 						update.microsoft.com \
 						windowsupdate.microsoft.com \
 						windowsupdate.com \
 						download.windowsupdate.com \
 						a.ads1.msn.com a.ads2.msads.net a.ads2.msn.com a.rad.msn.com a-0001.a-msedge.net a-0002.a-msedge.net a-0003.a-msedge.net a-0004.a-msedge.net a-0005.a-msedge.net a-0006.a-msedge.net a-0007.a-msedge.net a-0008.a-msedge.net a-0009.a-msedge.net ac3.msn.com ad.doubleclick.net adnexus.net adnxs.com ads.msn.com ads1.msads.net ads1.msn.com aidps.atdmt.com aka-cdn-ns.adtech.de a-msedge.net apps.skype.com az361816.vo.msecnd.net az512334.vo.msecnd.net b.ads1.msn.com b.ads2.msads.net b.rad.msn.com bingads.microsoft.com bs.serving-sys.com c.atdmt.com c.msn.com cdn.atdmt.com cds26.ams9.msecn.net choice.microsoft.com choice.microsoft.com.nsatc.net compatexchange.cloudapp.net corp.sts.microsoft.com corpext.msitadfs.glbdns2.microsoft.com cs1.wpc.v0cdn.net db3aqu.atdmt.com df.telemetry.microsoft.com diagnostics.support.microsoft.com ec.atdmt.com fe2.update.microsoft.com.akadns.net feedback.microsoft-hohm.com feedback.search.microsoft.com feedback.windows.com flex.msn.com g.msn.com h1.msn.com i1.services.social.microsoft.com i1.services.social.microsoft.com.nsatc.net lb1.www.ms.akadns.net live.rads.msn.com m.adnxs.com m.hotmail.com msedge.net msftncsi.com msnbot-65-55-108-23.search.msn.com msntest.serving-sys.com oca.telemetry.microsoft.com oca.telemetry.microsoft.com.nsatc.net pre.footprintpredict.com preview.msn.com pricelist.skype.com rad.live.com rad.msn.com redir.metaservices.microsoft.com reports.wes.df.telemetry.microsoft.com s.gateway.messenger.live.com schemas.microsoft.akadns.net secure.adnxs.com secure.flashtalking.com services.wes.df.telemetry.microsoft.com settings-sandbox.data.microsoft.com settings-win.data.microsoft.com sls.update.microsoft.com.akadns.net so.2mdn.net sqm.df.telemetry.microsoft.com sqm.telemetry.microsoft.com sqm.telemetry.microsoft.com.nsatc.net ssw.live.com static.2mdn.net statsfe1.ws.microsoft.com statsfe2.update.microsoft.com.akadns.net statsfe2.ws.microsoft.com survey.watson.microsoft.com telecommand.telemetry.microsoft.com telecommand.telemetry.microsoft.com.nsatc.net telemetry.appex.bing.net telemetry.microsoft.com telemetry.urs.microsoft.com ui.skype.com view.atdmt.com vortex.data.microsoft.com vortex-bn2.metron.live.com.nsatc.net vortex-cy2.metron.live.com.nsatc.net vortex-sandbox.data.microsoft.com vortex-win.data.microsoft.com watson.live.com watson.microsoft.com watson.ppe.telemetry.microsoft.com watson.telemetry.microsoft.com watson.telemetry.microsoft.com.nsatc.net wes.df.telemetry.microsoft.com; do
-					add_domain_to_blocklist "$LINE"
+					add_domain_to_blocklist "$line"
 				done
 			}
 
-			_log it $funcname daemon debug "building drop-list ready ($(( COUNT + Y )) hosts)"
+			_log it $funcname daemon debug "building drop-list ready ($(( count + y )) hosts)"
 		;;
 	esac
 }
 
 fkt_write_ethers ()			# writes /etc/ethers which is "mac-address hostname" per line
 {
-	local MODE="$1"			# ARG1: wifi or lan or 'remove' (keyword for nvram-var and for humanreadable hostname)
-	local FILE="/etc/ethers"
-	local FUNC="write_ethers"
+	local hwadress mac_and_host
+	local mode="$1"			# ARG1: wifi or lan or 'remove' (keyword for nvram-var and for humanreadable hostname)
+	local file="/etc/ethers"
+	local func="write_ethers"
 
-	[ "$MODE" = "remove" ] && {
-		rm $FILE
+	[ "$mode" = "remove" ] && {
+		rm $file
 		return
 	}
 
-	local CLIENT=0
-	local DOMAIN="$( uci get dhcp.@dnsmasq[0].domain )"
-	local LIST="$( uci get system.@ethers[0].$MODE )"
-	local DEBUG_FILE="/tmp/ethers"
-	local DEBUG_VAR="fff_ethers_$MODE"		# format e.g.: fff_ethers_wifi="00:11:22:33:44:55=admin-computername;11:22:33:44:55:66=free-computername;..."
-	local DEBUG_VAL hostname
+	local client=0
+	local domain="$( uci get dhcp.@dnsmasq[0].domain )"
+	local list="$( uci get system.@ethers[0].$mode )"
+	local debug_file="/tmp/ethers"
+	local debug_var="fff_ethers_$mode"		# format e.g.: fff_ethers_wifi="00:11:22:33:44:55=admin-computername;11:22:33:44:55:66=free-computername;..."
+	local debug_val hostname
 
-	_log it $FUNC daemon debug "mode '$MODE'"
+	_log it $func daemon debug "mode '$mode'"
 
-	[ -z "$LIST" ] && touch "$FILE"			# fixme! why this?
+	[ -z "$list" ] && touch "$file"			# fixme! why this?
 
-	[ -e $DEBUG_FILE ] && rm $DEBUG_FILE
+	[ -e $debug_file ] && rm $debug_file
 
 	local oldifs="$IFS"
 	IFS=";"
-	for MAC_AND_HOST in $LIST; do {
-		CLIENT=$(( CLIENT + 1 ))
-		HWADRESS="$( echo $MAC_AND_HOST | cut -d'=' -f1 )"
-		HWADRESS="$( _sanitizer run "$HWADRESS" lowercase )"
-		hostname="$( echo $MAC_AND_HOST | cut -d'=' -f2 )"
+	for mac_and_host in $list; do {
+		client=$(( client + 1 ))
+		hwadress="$( echo $mac_and_host | cut -d'=' -f1 )"
+		hwadress="$( _sanitizer run "$hwadress" lowercase )"
+		hostname="$( echo $mac_and_host | cut -d'=' -f2 )"
 
-		_log it $FUNC daemon debug "working on mac '$HWADRESS' with hostname '$hostname'"
+		_log it $func daemon debug "working on mac '$hwadress' with hostname '$hostname'"
 
-		if [ -n "$HWADRESS" -a -n "$hostname" ] && ! grep -s ^"$HWADRESS" "$FILE" ; then
+		if [ -n "$hwadress" -a -n "$hostname" ] && ! grep -s ^"$hwadress" "$file" ; then
 
 			echo "$hostname" | grep -q ^"admin" && {				# "adminbob" -> "admin-bob"
 				echo "$hostname" | grep -q ^"admin-" || {
@@ -346,44 +348,44 @@ fkt_write_ethers ()			# writes /etc/ethers which is "mac-address hostname" per l
 
 			hostname="$( echo $hostname | sed 's/[^0-9a-zA-Z-]//g' )"	# sanitized / RFC-952
 
-			printf '%s' "$HWADRESS=$hostname;" >>$DEBUG_FILE		# must include the sanitized output
+			printf '%s' "$hwadress=$hostname;" >>$debug_file		# must include the sanitized output
 											# and must be the same syntax like nvram
 
-			hostname="$hostname-${MODE}${CLIENT}-n$NODENUMBER.$DOMAIN"		# fixme! remove leading/trailing "-"
+			hostname="$hostname-${mode}${client}-n$NODENUMBER.$domain"		# fixme! remove leading/trailing "-"
 
-			_log it $FUNC daemon debug "writing '$HWADRESS' with hostname '$hostname' to '$FILE'"
+			_log it $func daemon debug "writing '$hwadress' with hostname '$hostname' to '$file'"
 
-			echo "$HWADRESS $hostname" >>"$FILE"
+			echo "$hwadress $hostname" >>"$file"
 		else
-			[ -z "$HWADRESS" ] && _log it $FUNC daemon debug "no mac-address given"
-			[ -z "$hostname" ] && _log it $FUNC daemon debug "no hostname-address given"
+			[ -z "$hwadress" ] && _log it $func daemon debug "no mac-address given"
+			[ -z "$hostname" ] && _log it $func daemon debug "no hostname-address given"
 
-			[ -n "$HWADRESS" ] && {
-				grep -sq ^"$HWADRESS" "$FILE" && {
-					_log it $FUNC daemon debug "suppressing doubled mac '$HWADRESS'"
+			[ -n "$hwadress" ] && {
+				grep -sq ^"$hwadress" "$file" && {
+					_log it $func daemon debug "suppressing doubled mac '$hwadress'"
 				}
 			}
 
-			CLIENT=$(( CLIENT - 1 ))
+			client=$(( client - 1 ))
 		fi
 	} done
 	IFS="$oldifs"
 
-	[ -e $DEBUG_FILE ] && {
-		DEBUG_VAL="$( sed 's/^\(.*\)\;$/\1/' $DEBUG_FILE )"		# cutting off last ";"
+	[ -e $debug_file ] && {
+		debug_val="$( sed 's/^\(.*\)\;$/\1/' $debug_file )"		# cutting off last ";"
 
-		if [ "$LIST" != "$DEBUG_VAL" ]; then
+		if [ "$list" != "$debug_val" ]; then
 			# fixme! we need a sanitizer for non allowed characters, e.g. ":"
 
-			_log it $FUNC daemon alert "error in config: is '$LIST' must be '$DEBUG_VAL' - correcting"
+			_log it $func daemon alert "error in config: is '$list' must be '$debug_val' - correcting"
 
-			_nvram set "${DEBUG_VAR}" "$DEBUG_VAL"
-			_nvram set commit "repaired error in fff_ethers_$MODE"
+			_nvram set "${debug_var}" "$debug_val"
+			_nvram set commit "repaired error in fff_ethers_$mode"
 		else
-			_log it $FUNC daemon debug "no config error"
+			_log it $func daemon debug "no config error"
 		fi
 
-		rm $DEBUG_FILE
+		rm $debug_file
 	}
 }
 
@@ -393,10 +395,10 @@ fkt_build_clients_list ()	# these lists are used to to a fast 'grep -F "$IP;" $F
 	# 10.63.167.94 cityvpn-serverside-n422.olsr cityvpn-serverside-n422		// for nicer traceroute
 	# 10.63.167.93 cityvpn-clientside-n422.olsr cityvpn-clientside-n422
 
-	local WIFI_DHCP_PRE="$( _ipsystem getvar 'WIFI_DHCP_PRE' )"
-	local WIFINET="$(	_ipsystem getvar 'WIFINET' )"
+	local wifi_dhcp_pre="$( _ipsystem getvar 'WIFI_DHCP_PRE' )"
+	local wifinet="$(	_ipsystem getvar 'WIFINET' )"
 
-	build_network_clients "$WIFINET" "$WIFI_DHCP_PRE"	"WIFI"	>/tmp/CLIENTS_WIFI
+	build_network_clients "$wifinet" "$wifi_dhcp_pre"	"WIFI"	>/tmp/CLIENTS_WIFI
 	build_network_clients "$LANNET"  "$LANPRE"		"LAN"	>/tmp/CLIENTS_LAN
 	build_network_clients "$WANNET"  "$WANPRE"		"WAN"	>/tmp/CLIENTS_WAN
 

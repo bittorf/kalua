@@ -21,6 +21,7 @@
 
 _wifi_active_ap_devices()	# e.g. ' wlan0 wlan1-1 wlan1-2 '
 {
+	local dev
 	# build during hotplug
 	cat "$TMPDIR/WIFI_DEVS_AP" 2>/dev/null || {
 		grep ^'interface=' /var/run/hostapd-phy[0-3].conf | cut -d'=' -f2 | while read -r dev; do printf '%s' " $dev "; done
@@ -158,6 +159,7 @@ _wifi_interface_mesh2adhoc()
 
 _wifi_led()	# TODO: no dev = all
 {
+	local status_led
 	local action="$1"	# on|off
 	local device="$2"	# e.g. wlan1-1		# TODO: uci the led-triggers for that
 	local helper='/lib/functions/leds.sh'
@@ -321,6 +323,7 @@ _wifi_dev2chanbw()
 
 _wifi_kick()
 {
+	local command
 	local mac="$1"
 	local dev_list="${2:-$WIFI_DEVS}"
 	local reason="${3:-no_reason_given}"
@@ -491,7 +494,7 @@ _wifi_show_station_traffic()
 }
 
 _wifi_minstrel()		# TODO: support for enforcing 'dev'
-{				# FIXME: same mac on both bands -> choose the one with lowest "conntected time"
+{				# FIXME: same mac on both bands -> choose the one with lowest "connected time"
 	local mac="$1"
 	local option="$2"
 
@@ -2012,7 +2015,7 @@ _wifi_reduce_txpower_if_compatible_roaming_nodes_are_near()
 	#
 	local txpower_border=-65		# scan-signal must be better or egal for any action
 	local txpower_min=5
-	local txpower_milliwatt_result signal dev devname txpower_mBm debug
+	local txpower_milliwatt_result signal dev devname txpower_mbm debug
 
 	isnumber "$ifindex" || ifindex="$( _wifi get "$ifindex" mode ap )"
 
@@ -2036,14 +2039,14 @@ _wifi_reduce_txpower_if_compatible_roaming_nodes_are_near()
 		return 0
 	}
 
-	txpower_mBm="$( _wifi math_mw2mbm "$txpower_milliwatt_result" )"
+	txpower_mbm="$( _wifi math_mw2mbm "$txpower_milliwatt_result" )"
 	signal="$( _wifi scan_best_signal_myssid "$dev" "$ssid" )"
 	_log it $funcname daemon info "signal: ${signal:-empty} for ssid '$ssid' (border: $txpower_border)"
 
 	if [ $txpower_border -le ${signal:--100} ]; then
-		_log it $funcname daemon info "reducing to: $txpower_milliwatt_result/$txpower_mBm [mW/mBm] to dev $dev index $ifindex"
+		_log it $funcname daemon info "reducing to: $txpower_milliwatt_result/$txpower_mbm [mW/mBm] to dev $dev index $ifindex"
 		_wifi set ap "$ifindex" txpower "$txpower_milliwatt_result"	# being consistent (e.g. wifi up)
-		iw dev "$dev" set txpower fixed "$txpower_mBm"			# and hot-apply
+		iw dev "$dev" set txpower fixed "$txpower_mbm"			# and hot-apply
 
 		if [ $txpower_milliwatt -lt 0 ]; then
 			_log it $funcname daemon info "[RESCHEDULE] reduced to: $txpower_milliwatt_result mW"
@@ -2063,7 +2066,7 @@ _wifi_reduce_txpower_if_compatible_roaming_nodes_are_near()
 		echo "border: $txpower_border signal: $signal"
 		echo "ifindex: '$ifindex' dev: '$dev' devname: '$devname'"
 		echo "txpower_milliwatt/result: '$txpower_milliwatt'/'$txpower_milliwatt_result'"
-		echo "txpower_mBm: '$txpower_mBm'"
+		echo "txpower_mBm: '$txpower_mbm'"
 		echo "ssid: '$ssid'"
 		echo '#'
 	} >>"$TMPDIR/$funcname"
@@ -3249,6 +3252,7 @@ _wifi_longshot()	# this works only for all radios on same band in adhoc-mode
 
 _wifi_longshot_report()
 {
+	local speed
 	local funcname='wifi_longshot_report'
 	local dev="${1:-$WIFIDEV}"
 	local ip phy_up message name

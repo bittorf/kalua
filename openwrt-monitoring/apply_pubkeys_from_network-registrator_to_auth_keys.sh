@@ -1,16 +1,16 @@
 #!/bin/sh
 
-network="$1"	# e.g. <network> or 'join_all'
-action="$2"	# e.g. join|join_all
+NETWORK="$1"	# e.g. <network> or 'join_all'
+ACTION="$2"	# e.g. join|join_all
 
-[ -z "$network" ] && {
+[ -z "$NETWORK" ] && {
 	echo "Usage: $0 <network|join_all> <join>"
 	echo
 	echo "content will be safed in ~/.ssh/authorized_keys.\$network"
 	exit 1
 }
 
-case "$network" in 
+case "$NETWORK" in 
 	'join'*)
 		ls -l $HOME/.ssh/authorized_keys.*
 		cat $HOME/.ssh/authorized_keys.* >$HOME/.ssh/authorized_keys
@@ -18,8 +18,8 @@ case "$network" in
 		exit
 	;;
 	*)
-		[ -d "/var/www/networks/$network" ] || {
-			echo "network '$network' unknown - aborting"
+		[ -d "/var/www/networks/$NETWORK" ] || {
+			echo "network '$NETWORK' unknown - aborting"
 			exit 1
 		}
 	;;
@@ -30,16 +30,16 @@ uptime_in_seconds()
 	cut -d'.' -f1 /proc/uptime
 }
 
-up1="$( uptime_in_seconds )"
-outfile="$HOME/.ssh/authorized_keys.$network"
-logger -s "[START] safing to '$outfile'"
+UP1="$( uptime_in_seconds )"
+OUTFILE="$HOME/.ssh/authorized_keys.$NETWORK"
+logger -s "[START] safing to '$OUTFILE'"
 
 I=0
 K=0
-for file in /var/www/networks/$network/registrator/recent/* ; do {
-	[ -e "$file" ] || continue
+for FILE in /var/www/networks/$NETWORK/registrator/recent/* ; do {
+	[ -e "$FILE" ] || continue
 
-	. $file		# getting SSHPUBKEY and NODE and WIFIMAC
+	. $FILE		# getting SSHPUBKEY and NODE and WIFIMAC
 
 	I=$(( I + 1 ))	# how many keys are read
 	J=1
@@ -49,25 +49,25 @@ for file in /var/www/networks/$network/registrator/recent/* ; do {
 		J=$(( J + 2 ))
 
 		[ ${#HEXBYTE} -eq 2 ] && {
-			octal="$( printf "%o" "0x$HEXBYTE" )"
-			eval printf "\\\\$octal"
+			OCTAL="$( printf "%o" "0x$HEXBYTE" )"
+			eval printf "\\\\$OCTAL"
 		}
-	} done >"$outfile.tmp"
+	} done >"$OUTFILE.tmp"
 
-	read -r KEY <"$outfile.tmp"
-	grep -q -- ^"$KEY"$ "$outfile" || {
+	read -r KEY <"$OUTFILE.tmp"
+	grep -q -- ^"$KEY"$ "$OUTFILE" || {
 		K=$(( K + 1 ))
-		logger -s "[OK] adding new/changed key for node '$NODE/$WIFIMAC' from '$file'"
-		echo "$KEY" >>"$outfile"
+		logger -s "[OK] adding new/changed key for node '$NODE/$WIFIMAC' from '$FILE'"
+		echo "$KEY" >>"$OUTFILE"
 	}
 } done
 
-up2="$( uptime_in_seconds )"
+UP2="$( uptime_in_seconds )"
 
 if [ $K -eq 0 ]; then
 	logger -s "[OK] no new keys found"
 else
-	logger -s "[READY] safed to '$outfile' in $(( up2 - up1 )) seconds ($I keys/$K added)"
+	logger -s "[READY] safed to '$OUTFILE' in $(( UP2 - UP1 )) seconds ($I keys/$K added)"
 
-	[ -n "$action" ] && $0 "$action"
+	[ -n "$ACTION" ] && $0 "$ACTION"
 fi

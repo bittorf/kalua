@@ -31,12 +31,12 @@ while read -r LINE; do {
 		*"$MAC"*)		# WIFIMAC="00156d1aaebc"
 			eval $LINE
 
-			value_now="$( eval echo \$$VARNAME )"
-			[ "$value_now" = "$value_old" ] || {
-				[ -n "$VARNAME2" ] && varname2="$( eval echo \$$VARNAME2 )"
-				echo "$( unixtime2date $UNIXTIME ): $value_now $varname2"
+			VALUE_NOW="$( eval echo \$$VARNAME )"
+			[ "$VALUE_NOW" = "$VALUE_OLD" ] || {
+				[ -n "$VARNAME2" ] && VARVALUE="$( eval echo \$$VARNAME2 )"
+				echo "$( unixtime2date $UNIXTIME ): $VALUE_NOW $VARVALUE"
 			}
-			value_old="$value_now"
+			VALUE_OLD="$VALUE_NOW"
 		;;
 	esac
 

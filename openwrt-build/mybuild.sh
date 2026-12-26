@@ -44,7 +44,7 @@ esac
 # use e.g. 'ln -s source kalua' on devstation
 [ -d 'kalua' ] || {
 	echo "please make sure, that your working directory is in the openwrt-base dir"
-	echo "i want to see the directorys 'package', 'scripts' and 'kalua'"
+	echo "i want to see the directories 'package', 'scripts' and 'kalua'"
 #	exit 1
 }
 
@@ -145,6 +145,7 @@ config_diff()
 
 set_build()
 {
+	local pattern
 	local mode="$1"			# e.g. mini|standard|full
 	local line symbol file wish config
 	local dir="kalua/openwrt-config"
@@ -449,11 +450,11 @@ generate_version_file()
 {
 	cd kalua/
 	local last_commit_unixtime="$( git log -1 --pretty=format:%ct )"
-	local last_commit_unixtime_in_hours=$(( $last_commit_unixtime / 3600 ))
+	LAST_COMMIT_UNIXTIME_IN_HOURS=$(( $last_commit_unixtime / 3600 ))
 	cd ..
 
 	cat <<EOF
-FFF_PLUS_VERSION=$last_commit_unixtime_in_hours		# $( date -d @$last_commit_unixtime )
+FFF_PLUS_VERSION=$LAST_COMMIT_UNIXTIME_IN_HOURS		# $( date -d @$last_commit_unixtime )
 FFF_VERSION=2.0.0		# OpenWrt based / unused
 EOF
 }
@@ -513,7 +514,7 @@ build_kalua_update_tarball()
 	extract="cd /; tar xvzf $tarball; rm $tarball; /etc/kalua_init tarball"
 
 	echo "wrote: '$tarball' size: $( filesize "$tarball" ) bytes with MD5: $( md5sum "$tarball" | cut -d' ' -f1 )"
-	echo "to copy this tarball (timestamp: $last_commit_unixtime_in_hours) to your device, use _on_ the device:"
+	echo "to copy this tarball (timestamp: $LAST_COMMIT_UNIXTIME_IN_HOURS) to your device, use _on_ the device:"
 	echo
 	echo "scp $USER@$( mypubip ):$tarball $tarball; $extract"
 	echo "OR"
@@ -640,6 +641,7 @@ mymake()
 
 calc_free_flash_space()
 {
+	local blocksize free_blocks kernel rootfs
 	local flashsize flash_essential file_kernel kernel_blocks file_rootfs rootfs_blocks hardware
 
 	read -r hardware <KALUA_HARDWARE
@@ -733,6 +735,7 @@ mypubip()
 
 applymystuff()
 {
+	local compat_wireless
 	local installation="$1"
 	local sub_profile="$2"
 	local node="$3"
@@ -820,10 +823,10 @@ applymystuff()
 	file="kalua/package/mac80211/patches/900-regulatory-test.patch"
 	[ -e "$file" ] && {
 		if grep -q "CONFIG_PACKAGE_kmod-ath9k=y" ".config"; then
-			COMPAT_WIRELESS="2013-06-27"
-			log "patching ath9k/compat-wireless $COMPAT_WIRELESS for using all channels ('birdkiller-mode')"
+			compat_wireless="2013-06-27"
+			log "patching ath9k/compat-wireless $compat_wireless for using all channels ('birdkiller-mode')"
 			cp -v "$file" "package/kernel/mac80211/patches"
-			sed -i "s/YYYY-MM-DD/${COMPAT_WIRELESS}/g" "package/kernel/mac80211/patches/$( basename "$file" )"
+			sed -i "s/YYYY-MM-DD/${compat_wireless}/g" "package/kernel/mac80211/patches/$( basename "$file" )"
 			log "using another regdb"
 			cp "package/kernel/mac80211/files/regdb.txt" "package/kernel/mac80211/files/regdb.txt_original"
 			cp -v "kalua/openwrt-patches/regulatory.db.txt" "package/kernel/mac80211/files/regdb.txt"
@@ -1069,6 +1072,7 @@ gitpull()
 
 copy_images_to_server()
 {
+	local kalua_ref kernel server_path
 	local option="$1"		# e.g. factory|sysupgrade|release|remove
 	local size_small_image=3670020	# 56 blocks, so jffs2 is working
 	local image_bigbrother_pattern='CONFIG_PACKAGE_ffmpeg=y'
@@ -1083,8 +1087,8 @@ copy_images_to_server()
 	}
 
 	cd kalua
-	KALUA_REF="$( git log --pretty=oneline --abbrev-commit | head -n1 | cut -d' ' -f1 )"
-	KALUA_REF="git.${KALUA_REF}"								# e.g. git479d47b
+	kalua_ref="$( git log --pretty=oneline --abbrev-commit | head -n1 | cut -d' ' -f1 )"
+	kalua_ref="git.${kalua_ref}"								# e.g. git479d47b
 	cd ..
 
 	local enforce_file installation subprofile node destfile imagetype description
@@ -1111,21 +1115,21 @@ copy_images_to_server()
 	}
 
 	ARCH="$( get_arch )"
-	KERNEL="$( grep ^"LINUX_VERSION:=" target/linux/$ARCH/Makefile | cut -d'=' -f2 )"	# e.g. 3.8.13
+	kernel="$( grep ^"LINUX_VERSION:=" target/linux/$ARCH/Makefile | cut -d'=' -f2 )"	# e.g. 3.8.13
 	REV="$( scripts/getver.sh )"								# e.g. r37012
 
 	if [ "$option" = "release" ]; then
 		APPEND="${image_specialname}${imagetype}.bin"
 	else
 		# r38537-kernel3.10.17-git.17ca90a.sysupgrade.bin
-		APPEND="${REV}-kernel${KERNEL}-${KALUA_REF}${description}.${image_specialname}${imagetype}.bin"
+		APPEND="${REV}-kernel${kernel}-${kalua_ref}${description}.${image_specialname}${imagetype}.bin"
 	fi
 
 	APPEND="$APPEND'"		# mind the '
 
 	SERVER="root@intercity-vpn.de"
-	SERVER_PATH="/var/www/firmware/$ARCH/images/testing"
-	PRE="$SERVER:'$SERVER_PATH"	# mind the '
+	server_path="/var/www/firmware/$ARCH/images/testing"
+	PRE="$SERVER:'$server_path"	# mind the '
 
 	work()
 	{

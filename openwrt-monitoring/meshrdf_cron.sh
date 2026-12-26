@@ -11,11 +11,11 @@ TMPDIR='/var/run/kalua'
 
 log()
 {
-	local MESSAGE="$1"
+	local message="$1"
 
-	MESSAGE="$( date ) $0: $MESSAGE"
+	message="$( date ) $0: $message"
 
-	echo "$MESSAGE"
+	echo "$message"
 	# /usr/bin/logger -s "$MESSAGE"
 }
 
@@ -37,33 +37,33 @@ list_networks()
 
 htmlout_error_summary()
 {
-	local LIST="$1"
-	local FILE_SUMMARY_TEMP FILE_SUMMARY NET NETWORK
-	local LINENO_FIRST_ENDING_TR_TAG LINENO_JS_START LINENO_JS_ENDING
-	local HTML_INDEX LINK FILE_CONTACT_DATA CONTACT_DATA OMIT VERY_OLD
+	local list="$1"
+	local file_summary_temp file_summary net network
+	local lineno_first_ending_tr_tag lineno_js_start lineno_js_ending
+	local html_index link file_contact_data contact_data omit very_old
 
 	log "htmlout_error_summary: working"
 
-	FILE_SUMMARY_TEMP="/tmp/summary.html.tmp"
-	FILE_SUMMARY="/var/www/networks/error/index.html"
+	file_summary_temp="/tmp/summary.html.tmp"
+	file_summary="/var/www/networks/error/index.html"
 
-	NET='/var/www/networks/ilm1/meshrdf/recent'	# last build valid network
-	NETWORK="$( echo "$NET" | cut -d'/' -f5 )"	# e.g. elephant
+	net='/var/www/networks/ilm1/meshrdf/recent'	# last build valid network
+	network="$( echo "$net" | cut -d'/' -f5 )"	# e.g. elephant
 
 #	log "[OK] starting to build summary.html, taking network '$NETWORK' for template NET: '$NET'"
 	# writeout table/html-headers MINUS javascript (till first </tr>-tag)
-	LINENO_FIRST_ENDING_TR_TAG="$( sed -n '/<\/tr>/{=;q}' "$NET/../../index.html" )"
-	LINENO_JS_START="$(  sed -n '/<script/{=;q}'   "$NET/../../index.html" )"
-	LINENO_JS_ENDING="$( sed -n '/<\/script/{=;q}' "$NET/../../index.html" )"
-	sed -n "1,${LINENO_FIRST_ENDING_TR_TAG}p" "$NET/../../index.html" | sed "${LINENO_JS_START},${LINENO_JS_ENDING}d" >$FILE_SUMMARY_TEMP
-	sed -i "s|^<title>.*|<title>error-overview@$( date "+%d.%b'%y-%H:%M" )</title>|" "$FILE_SUMMARY_TEMP"
+	lineno_first_ending_tr_tag="$( sed -n '/<\/tr>/{=;q}' "$net/../../index.html" )"
+	lineno_js_start="$(  sed -n '/<script/{=;q}'   "$net/../../index.html" )"
+	lineno_js_ending="$( sed -n '/<\/script/{=;q}' "$net/../../index.html" )"
+	sed -n "1,${lineno_first_ending_tr_tag}p" "$net/../../index.html" | sed "${lineno_js_start},${lineno_js_ending}d" >$file_summary_temp
+	sed -i "s|^<title>.*|<title>error-overview@$( date "+%d.%b'%y-%H:%M" )</title>|" "$file_summary_temp"
 
-	for NET in $LIST; do {					# /var/www/networks/ffweimar/meshrdf/recent
-		NETWORK="$( echo "$NET" | cut -d'/' -f5 )"	# e.g. elephant
-		HTML_INDEX="/var/www/networks/$NETWORK/index.html"
+	for net in $list; do {					# /var/www/networks/ffweimar/meshrdf/recent
+		network="$( echo "$net" | cut -d'/' -f5 )"	# e.g. elephant
+		html_index="/var/www/networks/$network/index.html"
 
 		# TODO: use ignore_network() ?
-		case "$NETWORK" in
+		case "$network" in
 			dhsylt|elephant|ffweimar*|galerie|tkolleg|ffsundi|artotel|\
 			sachsenhausen|versiliawe|liszt28|zumnorde|tuberlin|preskil|\
 			versiliaje|gnm|hotello*|marinapark|vivaldi|satama|fparkssee|dhfleesensee|boltenhagendh)
@@ -72,33 +72,33 @@ htmlout_error_summary()
 			;;
 		esac
 
-		LINK="http://intercity-vpn.de/networks/$NETWORK"
+		link="http://intercity-vpn.de/networks/$network"
 
-		FILE_CONTACT_DATA="/var/www/networks/$NETWORK/contact.txt"
-		if [ -e "$FILE_CONTACT_DATA" ]; then
-			read -r CONTACT_DATA <"$FILE_CONTACT_DATA"
+		file_contact_data="/var/www/networks/$network/contact.txt"
+		if [ -e "$file_contact_data" ]; then
+			read -r contact_data <"$file_contact_data"
 		else
-			CONTACT_DATA="bitte eintragen in $FILE_CONTACT_DATA"
+			contact_data="bitte eintragen in $file_contact_data"
 		fi
 #		log "[OK] including '$NETWORK'-contacts: $CONTACT_DATA"
 
-		grep -Fsq " title='MISS " "$HTML_INDEX" && {
+		grep -Fsq " title='MISS " "$html_index" && {
 			# header:
 			{
 				printf '%s' "<tr><td align='left' colspan='25' bgcolor='#81F7F3'><small>"
-				printf '%s' "<br></small><big><a href='$LINK' title='$CONTACT_DATA'>$NETWORK</a>"
+				printf '%s' "<br></small><big><a href='$link' title='$contact_data'>$network</a>"
 				echo   "</big></small><br></small></td></tr>"
-			} >>"$FILE_SUMMARY_TEMP"
+			} >>"$file_summary_temp"
 
-			OMIT='d85d4c9c2fb0'		# leonardo/beach
-			VERY_OLD='#8A0829'		# darkviolett = very old nodes - we suppress them (see meshrdf_generate)
-			grep -F " title='MISS " "$HTML_INDEX" | grep -Fv "$OMIT" | grep -Fv "$VERY_OLD" >>"$FILE_SUMMARY_TEMP"
+			omit='d85d4c9c2fb0'		# leonardo/beach
+			very_old='#8A0829'		# darkviolett = very old nodes - we suppress them (see meshrdf_generate)
+			grep -F " title='MISS " "$html_index" | grep -Fv "$omit" | grep -Fv "$very_old" >>"$file_summary_temp"
 		}
 
 	} done
 
-	echo '</table></body></html>' >>"$FILE_SUMMARY_TEMP"
-	mv "$FILE_SUMMARY_TEMP" "$FILE_SUMMARY"
+	echo '</table></body></html>' >>"$file_summary_temp"
+	mv "$file_summary_temp" "$file_summary"
 #	log "summary: wrote DGB2: $( ls -l "$FILE_SUMMARY" )"
 
 	[ -e "/tmp/lockfile_meshrdf_cache_$$" ] && {

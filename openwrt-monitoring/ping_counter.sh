@@ -614,17 +614,17 @@ for NETWORK in $( list_networks "$ARG1" ); do {
 		log "$NETWORK: received pings: old/new = $COUNTER_OLD/$I"
 	else
 		if [ -e "/dev/shm/pingcheck/$NETWORK.lastnewip" ]; then
-			read -r ip        2>/dev/null <"/dev/shm/pingcheck/$NETWORK.recent_ip"
-			read -r lastnewip             <"/dev/shm/pingcheck/$NETWORK.lastnewip"
+			read -r IP        2>/dev/null <"/dev/shm/pingcheck/$NETWORK.recent_ip"
+			read -r LASTNEWIP             <"/dev/shm/pingcheck/$NETWORK.lastnewip"
 			UNIXTIME_NOW="$( date +%s )"
-			DIFF=$(( (UNIXTIME_NOW - lastnewip) / 3600 ))
+			DIFF=$(( (UNIXTIME_NOW - LASTNEWIP) / 3600 ))
 			DIFF="$DIFF hours"
 		else
 			DIFF="fixed IP"		# fixme! never goes into this path, file always exists?
-			ip='fixed'
+			IP='fixed'
 		fi
 
-		log "[OK] $NETWORK: received pings: old/new = $COUNTER_OLD/$I - lastnewip: $DIFF (IP: $ip)"
+		log "[OK] $NETWORK: received pings: old/new = $COUNTER_OLD/$I - lastnewip: $DIFF (IP: $IP)"
 	fi
 } done
 

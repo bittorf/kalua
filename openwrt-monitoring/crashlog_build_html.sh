@@ -1,6 +1,6 @@
 #!/bin/sh
 
-read -r t1 _ </proc/uptime
+read -r T1 _ </proc/uptime
 [ -d '/tmp/crashlogs' ] || {
 	mkdir -p '/tmp/crashlogs'
 	chmod -R 777 '/tmp/crashlogs'
@@ -353,6 +353,6 @@ html_tablecontent()
 logger -s "[START] $0"
 html_head
 html_tablecontent
-html_foot "$t1"
+html_foot "$T1"
 logger -s "[READY] $0"
 

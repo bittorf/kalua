@@ -88,10 +88,10 @@ _http_robotstxt_generate()
 
 _http_query_string_group2list()		# outputs a list for iterating, formed from all vars beginning with GROUP
 {					# e.g. myform_checkbox_1="foo" myform_checkbox_5="bar" -> 1 5
-	local GROUP="$1"
+	local group="$1"
 
 	echo "$QUERY_STRING" |
-	 sed "s/${GROUP}\([0-9a-zA-Z]*\)/\n\1#\n/g" |
+	 sed "s/${group}\([0-9a-zA-Z]*\)/\n\1#\n/g" |
 	  sed -n '/#$/s/^\(.*\)#/\1/p'
 }
 
@@ -121,81 +121,81 @@ _http_header_mimetype_output()
 _http_redirect()
 {
 	local funcname='http_redirect'
-	local ERRORCODE="$1"		# e.g '307'
-	local DESTINATION="$2"
-	local KEYWORD="$3"		# e.g. profile_id from user-db or 'html_only'
-	local REASON
-	local PROTO="http"
+	local errorcode="$1"		# e.g '307'
+	local destination="$2"
+	local keyword="$3"		# e.g. profile_id from user-db or 'html_only'
+	local reason
+	local proto="http"
 
-	case "$DESTINATION" in
+	case "$destination" in
 		ip_*)
-			case "$DESTINATION" in
+			case "$destination" in
 				ip_incoming_interface)
 					if _net ip4_is_private $REMOTE_ADDR ; then
-						DESTINATION="$( ip route get $REMOTE_ADDR | sed -n 's/^.*src \([0-9\.]*\).*/\1/p;q' )"
+						destination="$( ip route get $REMOTE_ADDR | sed -n 's/^.*src \([0-9\.]*\).*/\1/p;q' )"
 					else
-						read -r DESTINATION 2>/dev/null </tmp/MY_PUBLIC_IP || DESTINATION=
+						read -r destination 2>/dev/null </tmp/MY_PUBLIC_IP || destination=
 					fi
 				;;
 				ip_wifi)
-					DESTINATION="$WIFIADR"
+					destination="$WIFIADR"
 				;;
 				ip_lan)
-					DESTINATION="$LANADR"
+					destination="$LANADR"
 				;;
 				ip_wan)
-					DESTINATION="$WANADR"
+					destination="$WANADR"
 				;;
 				ip_clients_real_gateway)
-					local clientip="$KEYWORD"
+					local clientip="$keyword"
 					local nodenumber="$( _ipsystem get "$clientip" )"
 					local client_gateway="$( _ipsystem getvar 'LANADR' $nodenumber )"
 
-					DESTINATION="$client_gateway"
+					destination="$client_gateway"
 				;;
 			esac
 
-			[ "$SERVER_PORT" = "443" ] && PROTO="https"
+			[ "$SERVER_PORT" = "443" ] && proto="https"
 
-			DESTINATION="${PROTO}://${DESTINATION:=$WIFIADR}${SCRIPT_NAME:-/$( _weblogin splashscript )}?REDIRECTED=1"
+			destination="${proto}://${destination:=$WIFIADR}${SCRIPT_NAME:-/$( _weblogin splashscript )}?REDIRECTED=1"
 		;;
 		landing_page)
-			case "$KEYWORD" in
+			case "$keyword" in
 				"http://"*)
-					DESTINATION="$KEYWORD"
+					destination="$keyword"
 				;;
 				*)
-					DESTINATION=
-					read -r DESTINATION 2>/dev/null </www/images/landing_page.txt	# fixme! remove this...
-					[ -z "$DESTINATION" -a -n "$KEYWORD" ] && {
-						eval "$( _db user profile show $KEYWORD )"
-						DESTINATION="$LANDING_URL"
+					destination=
+					read -r destination 2>/dev/null </www/images/landing_page.txt	# fixme! remove this...
+					[ -z "$destination" -a -n "$keyword" ] && {
+						eval "$( _db user profile show $keyword )"
+						destination="$LANDING_URL"
 					}
 
 					# FIXME! userlang -> TLD (e.g. google.es)
-					DESTINATION="${DESTINATION:=http://google.com}"
+					destination="${destination:=http://google.com}"
 				;;
 			esac
 		;;
 	esac
 
-	case "$ERRORCODE" in
+	case "$errorcode" in
 		302)
-			REASON="Temporary Redirect"
+			reason="Temporary Redirect"
 		;;
 	esac
 
-	_log it $funcname daemon info "to '$REMOTE_ADDR' code/reason/destination: '$ERRORCODE'/'$REASON'/'$DESTINATION'"
+	_log it $funcname daemon info "to '$REMOTE_ADDR' code/reason/destination: '$errorcode'/'$reason'/'$destination'"
 
-	local CGI_PREAMBEL="Status: $ERRORCODE $REASON"
+	local cgi_preambel="Status: $errorcode $reason"
 
-	[ "$KEYWORD" = 'html_only' ] || {
+	[ "$keyword" = 'html_only' ] || {
 		cat <<EOF
-$CGI_PREAMBEL
+$cgi_preambel
 Connection: close
 Cache-Control: no-cache
 Content-Type: text/html
-Location: $DESTINATION
+Location: $destination
 
 EOF
 		# normally the webserver ends execution here
@@ -203,14 +203,14 @@ EOF
 
 	cat <<EOF
 <HTML><HEAD>
-<TITLE>$ERRORCODE $REASON</TITLE>
+<TITLE>$errorcode $reason</TITLE>
 <META HTTP-EQUIV="cache-control" CONTENT="no-cache">
 <META HTTP-EQUIV="pragma" CONTENT="no-cache">
 <META HTTP-EQUIV="expires" CONTENT="0">
-<META HTTP-EQUIV="refresh" CONTENT="0; URL=$DESTINATION">
+<META HTTP-EQUIV="refresh" CONTENT="0; URL=$destination">
 </HEAD><BODY>
-<H1>$ERRORCODE - $REASON</H1>
-<P>click <A HREF="$DESTINATION">here</A> if you are not redirected automatically.</P>
+<H1>$errorcode - $reason</H1>
+<P>click <A HREF="$destination">here</A> if you are not redirected automatically.</P>
 </BODY></HTML>
 EOF
 }

@@ -7,44 +7,44 @@ _ntp_pool()
 
 _ntp_set()			# SENSE: setting time, so each node is nearly in sync with hole network (builtin clock's have strong scatter)
 {				# ARG1: force
-	local FUNC="ntp_set"	# OUT1: -	// ntp_unset: date -s 010101011970 or better: date --set "2000-12-01 10:33"
-	local OPTION="$1"	# force|is_unset|<unixtime>
-	local TRY=0
-	local HOST IP
-	local FILE_SUCCESS="/tmp/ntp_was_successful"	# can be 0 size or has unixtimestamp from last ntp_set
+	local func="ntp_set"	# OUT1: -	// ntp_unset: date -s 010101011970 or better: date --set "2000-12-01 10:33"
+	local option="$1"	# force|is_unset|<unixtime>
+	local try=0
+	local host ip
+	local file_success="/tmp/ntp_was_successful"	# can be 0 size or has unixtimestamp from last ntp_set
 	local program_call
 
-	case "$OPTION" in
+	case "$option" in
 		is_unset)
-			if [ -e "$FILE_SUCCESS" ]; then
+			if [ -e "$file_success" ]; then
 				return 1
 			else
 				return 0
 			fi
 		;;
 		force)
-			[ -e "$FILE_SUCCESS" ] && rm "$FILE_SUCCESS"
+			[ -e "$file_success" ] && rm "$file_success"
 		;;
 		*)
-			isnumber "$OPTION" && {
-				date -s @$OPTION
+			isnumber "$option" && {
+				date -s @$option
 				return
 			}
 		;;
 	esac
 
-	local UP1="$( _system uptime sec )"
-	local UP2='0'
+	local up1="$( _system uptime sec )"
+	local up2='0'
 
-	[ -e $FILE_SUCCESS ] && {
-		read -r UP2 <"$FILE_SUCCESS"
-		UP2=$(( UP1 - ${UP2:-0} ))		# FIXME! use _stopwatch()-abstraction?
-		[ $UP2 -lt 3600 ] && {
-			_log it $FUNC daemon debug "last successful ntp-fetch was only $UP2 seconds before, aborting"
+	[ -e $file_success ] && {
+		read -r up2 <"$file_success"
+		up2=$(( up1 - ${up2:-0} ))		# FIXME! use _stopwatch()-abstraction?
+		[ $up2 -lt 3600 ] && {
+			_log it $func daemon debug "last successful ntp-fetch was only $up2 seconds before, aborting"
 			return 0
 		}
 	}
-	touch $FILE_SUCCESS			# prevents double-execution
+	touch $file_success			# prevents double-execution
 
 	if   command -v rdate >/dev/null; then
 		program_call="rdate -s"
@@ -52,45 +52,45 @@ _ntp_set()			# SENSE: setting time, so each node is nearly in sync with hole net
 		program_call="ntpd -q -p"
 		pidof ntpd >/dev/null && killall ntpd
 	else
-		_log it $FUNC daemon debug "no suitable timesetter found"
+		_log it $func daemon debug "no suitable timesetter found"
 		return 0
 	fi
 
-	_log it $FUNC daemon debug "start"
+	_log it $func daemon debug "start"
 
-	while [ $TRY -lt 5 ]; do {
-		TRY=$(( TRY + 1 ))
+	while [ $try -lt 5 ]; do {
+		try=$(( try + 1 ))
 
-		local ID=0
-		for IP in $( _ntp pool ); do {		# IP or HOSTNAME
-			ID=$(( ID + 1 ))
+		local id=0
+		for ip in $( _ntp pool ); do {		# IP or HOSTNAME
+			id=$(( id + 1 ))
 
-			_log it $FUNC daemon debug "ID: '$ID' IP: '$IP'"
+			_log it $func daemon debug "ID: '$id' IP: '$ip'"
 
-			$program_call $IP >/dev/null 2>&1 && {
-				UP2="$( _system uptime sec )"
-				HOST="$( _net ip2dns $IP )"
+			$program_call $ip >/dev/null 2>&1 && {
+				up2="$( _system uptime sec )"
+				host="$( _net ip2dns $ip )"
 
-				_log it $FUNC daemon info "success after $(( UP2 - UP1 )) seconds and ${TRY}. round on ${ID}. IP in pool (${IP} = $HOST)"
+				_log it $func daemon info "success after $(( up2 - up1 )) seconds and ${try}. round on ${id}. IP in pool (${ip} = $host)"
 
-				TRY=9
+				try=9
 
-				[ "$( _file size "$FILE_SUCCESS" )" -eq 0 ] && {
+				[ "$( _file size "$file_success" )" -eq 0 ] && {
 
-					if [ ! -e "${FILE_SUCCESS}_firsttime" ]; then			# fixme! take real timediff into account
+					if [ ! -e "${file_success}_firsttime" ]; then			# fixme! take real timediff into account
 
-						touch "${FILE_SUCCESS}_firsttime"
+						touch "${file_success}_firsttime"
 						_weblogin generate_prebuilt_splash_htmlfile persistent
 #						_log it $FUNC daemon sms \
 #							"first successful set after reboot" \
 #							"[OK] Neustart eines Geraetes durchgefuehrt: $( _log append_info )"
 					else
-						_log it $FUNC daemon info "successful set"
+						_log it $func daemon info "successful set"
 						[ -e '/dev/rtc0' ] && hwclock -w -f '/dev/rtc0'
 					fi
 				}
 
-				echo "$UP2" >$FILE_SUCCESS
+				echo "$up2" >$file_success
 				break				# fixme! calc + log diff before/after timesetting in sec?
 			}
 
@@ -98,9 +98,9 @@ _ntp_set()			# SENSE: setting time, so each node is nearly in sync with hole net
 		} done
 	} done
 
-	[ "$TRY" != "9" ] && {
-		_log it $FUNC daemon info "end without success (try: $TRY)"
+	[ "$try" != "9" ] && {
+		_log it $func daemon info "end without success (try: $try)"
 		# fixme!
-		rm $FILE_SUCCESS
+		rm $file_success
 	}
 }

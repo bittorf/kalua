@@ -29,7 +29,7 @@ password_was_never_set()
 
 password_set()
 {
-	local PASSWORD="${1:-admin}"
+	local password="${1:-admin}"
 	local config_uhttpd='/etc/httpd.conf'
 	local credentials
 
@@ -42,7 +42,7 @@ password_set()
 	}
 
 	[ -e "$config_uhttpd" ] || {
-		echo "/cgi-bin/:root:$PASSWORD" >"$config_uhttpd"
+		echo "/cgi-bin/:root:$password" >"$config_uhttpd"
 
 		for credentials in $HTTPD_CREDENTIALS; do {
 			echo "/cgi-bin/:$credentials" >>"$config_uhttpd"
@@ -54,8 +54,8 @@ password_set()
 		return 0
 	}
 
-	log "password_set() to '$PASSWORD'"
-	sh -c "echo '$PASSWORD'; sleep 1; echo '$PASSWORD'" | passwd>/dev/null 2>&1
+	log "password_set() to '$password'"
+	sh -c "echo '$password'; sleep 1; echo '$password'" | passwd>/dev/null 2>&1
 	log "password_set() [OK]"
 }
 
@@ -369,8 +369,8 @@ has_default_route "$( uci -q get network.wan.ifname )" && {
 	echo
 	echo "		 installation = {"
 
-	grep -hs ^"	[a-z0-9|]*)" "$0.definitions.private" "$0.definitions" | sed 's/)//g' | while read -r line; do {
-		echo "					$line"
+	grep -hs ^"	[a-z0-9|]*)" "$0.definitions.private" "$0.definitions" | sed 's/)//g' | while read -r LINE; do {
+		echo "					$LINE"
 	} done
 
 	echo "				}"
@@ -531,7 +531,8 @@ echo "$OLD_HOSTNAME" >/proc/sys/kernel/hostname
 
 _config_system()
 {
-	local NODE="$1"
+	local weblogin_hide
+	local node="$1"
 	local webcam_old="$( uci -q get system.@webcam[0].storage_path )"
 	local compat_version="$( uci -q get system.@system[0].compat_version )"
 
@@ -594,7 +595,7 @@ EOF
 
 config 'profile'
 	option name	'${INSTALLATION}_${PROFILE_MODE}'
-	option nodenumber '$NODE'
+	option nodenumber '$node'
 	option ipsystem	'${IPSYSTEM}'
 
 config 'vds'
@@ -660,8 +661,9 @@ _config_softwareinstall()
 
 _config_wireless()			# fixme! channels hardcoded
 {
-	local NODE="$1"
-	local MAC htmode hwmode hwband country ht_cap ht_cap_list radiotype radiocard
+	local hide_chanbw
+	local node="$1"
+	local mac htmode hwmode hwband country ht_cap ht_cap_list radiotype radiocard
 	local hideht hidetx hidehwmode hidehwband
 	local temp="/tmp/config_wireless.tmp"
 	local driver_path distance
@@ -674,8 +676,8 @@ _config_wireless()			# fixme! channels hardcoded
 	# only for AP-interfaces:
 	local default_encryption_type="${WIFI_ENCRYPTION:-none}"	# e.g. psk2
 	local default_encryption_pass="$WIFI_PASS"			# e.g. mypass
-	local hideE='#'
-	[ "$default_encryption_type" = 'none' ] || hideE=
+	local hidee='#'
+	[ "$default_encryption_type" = 'none' ] || hidee=
 
 	# wireless.@wifi-iface[0].encryption=psk2 wireless.@wifi-iface[0].key=31122014
 
@@ -719,12 +721,12 @@ for radiocard in 0 1 2 3; do {
 	log "configuring radio${radiocard} ..."
 
 	local hide_mac="#"
-	MAC="$( uci get wireless.radio${radiocard}.macaddr )"
-	if [ -z "$MAC" ]; then
+	mac="$( uci get wireless.radio${radiocard}.macaddr )"
+	if [ -z "$mac" ]; then
 		[ -z "$driver_path" ] && {
 			hide_mac=
-			MAC="11:22:33:44:55:66"
-			log "[ERR] empty mac, we set $MAC"
+			mac="11:22:33:44:55:66"
+			log "[ERR] empty mac, we set $mac"
 		}
 	else
 		hide_mac=
@@ -935,7 +937,7 @@ for radiocard in 0 1 2 3; do {
 		hybrid)
 			local ssid_adhoc='bb'			# fixme! work with 'hidden'
 			local ssid_ap="$( uci get wireless.@wifi-iface[$(( radiocard + 1 ))].ssid )"
-			[ -z "$ssid_ap" ] && ssid_ap="${INSTALLATION} $NODE"
+			[ -z "$ssid_ap" ] && ssid_ap="${INSTALLATION} $node"
 
 			cat >>"$temp" <<EOF
 config wifi-device radio${radiocard}
@@ -943,7 +945,7 @@ config wifi-device radio${radiocard}
 	option country	$country
 	option channel	$CHANNEL
 $hide_chanbw	option chanbw	$chanbw		# since r32596
-$hide_mac	option macaddr	$MAC
+$hide_mac	option macaddr	$mac
 	option frag	off
 $hidetx	option txpower	$TXPOWER
 	option beacon_int 1000
@@ -999,15 +1001,15 @@ config wifi-iface
 	option network	wlan${network_append}
 	option encryption '$default_encryption_type'
 	option mode	ap
-$hideE	option encryption '$default_encryption_type'
-$hideE	option key '$default_encryption_pass'
+$hidee	option encryption '$default_encryption_type'
+$hidee	option key '$default_encryption_pass'
 	option ssid	'${ssid_ap}'
 EOF
 		;;
 		ap*)
 			local var="wireless.@wifi-iface[$radiocard].ssid"
 			local old_essid="$( uci get $var )"
-			local new_essid="${INSTALLATION} $NODE"
+			local new_essid="${INSTALLATION} $node"
 
 			[ -n "$SSID_ENFORCED" ] && {
 				new_essid="$SSID_ENFORCED"
@@ -1034,7 +1036,7 @@ config wifi-device radio${radiocard}
 	option country	$country
 $hidetx	option txpower	$TXPOWER
 	option channel	$CHANNEL
-$hide_mac	option macaddr	$MAC
+$hide_mac	option macaddr	$mac
 	option frag	off
 ${hide_noscan}	option noscan	1
 $( test -n "$distance" && echo "	option distance '$distance'" )
@@ -1059,8 +1061,8 @@ config wifi-iface
 	option network	wlan${network_append}
 	option mode	ap
 	option ssid	'${new_essid}'
-$hideE	option encryption '$default_encryption_type'
-$hideE	option key '$default_encryption_pass'
+$hidee	option encryption '$default_encryption_type'
+$hidee	option key '$default_encryption_pass'
 EOF
 		;;
 		*)
@@ -1077,7 +1079,7 @@ config wifi-device radio${radiocard}
 	option country	$country
 	option channel	$CHANNEL
 $hide_chanbw	option chanbw	$chanbw		# since r32596
-$hide_mac	option macaddr	$MAC
+$hide_mac	option macaddr	$mac
 	option frag	off
 $hidetx	option txpower	$TXPOWER
 	option beacon_int 1000
@@ -1149,36 +1151,38 @@ EOF
 
 _config_network()
 {
-	local NODE="$1"
-	local PROTO LANDEV WANDEV landev_keep wandev_keep
+	local lanmac wanmac
+	local alias_gateway section
+	local node="$1"
+	local proto landev wandev landev_keep wandev_keep
 
 	[ -f '/etc/config/network.orig' ] || cp /etc/config/network /etc/config/network.orig
 
 	case "$HARDWARE" in
 		"Dell TrueMobile 2300")
-			LANMAC="00:90:4b:39:7b:5e"	# fixme!
-			WANMAC="00:90:4b:39:7b:5f"	# fixme!
+			lanmac="00:90:4b:39:7b:5e"	# fixme!
+			wanmac="00:90:4b:39:7b:5f"	# fixme!
 		;;
 	esac
 
-	LANDEV="$(  uci -q get network.lan.ifname )"
+	landev="$(  uci -q get network.lan.ifname )"
 	landev_keep="$( uci -q get network.@device[0].name )"
-	test -n "$landev_keep" && LANDEV=
+	test -n "$landev_keep" && landev=
 
-	WANDEV="$( uci get network.wan.ifname )"
+	wandev="$( uci get network.wan.ifname )"
 	wandev_keep="$( uci -q get network.wan.device )"
-	test -n "$wandev_keep" && WANDEV=
+	test -n "$wandev_keep" && wandev=
 
 	if [ "$GATEWAY" = "dhcp" ]; then
-		PROTO="dhcp"
+		proto="dhcp"
 
-		[ -n "$LANDEV" -a -z "$WANDEV" ] && {
+		[ -n "$landev" -a -z "$wandev" ] && {
 			log "swapping LANDEV with WANDEV, we are on singleport machine"
-			WANDEV="$LANDEV"
-			LANDEV=
+			wandev="$landev"
+			landev=
 		}
 	else
-		PROTO="static"
+		proto="static"
 	fi
 
 	# see 9d88ce9279c0e54ea53508d7636cdfdc8fc147be, delete really old network-sections for e.g. multiple wifi-ifs
@@ -1212,55 +1216,55 @@ config interface 'innercityVPN'
 EOF
 
 	if   [ -n "$landev_keep" ]; then
-		LANDEV="$landev_keep"		# e.g. br-lan
+		landev="$landev_keep"		# e.g. br-lan
 
 		cat >>/etc/config/network <<EOF
 
 config 'interface' 'lan'
-	option 'device'   '$LANDEV'
-$( test -z "$LANMAC" && echo "#" )$( echo "	option 'macaddr' '${LANMAC:-00:aa:bb:cc:dd:ee}'" )
+	option 'device'   '$landev'
+$( test -z "$lanmac" && echo "#" )$( echo "	option 'macaddr' '${lanmac:-00:aa:bb:cc:dd:ee}'" )
 	option 'proto'    'static'
-	option 'ipaddr'   '$( _ipsystem getvar 'LANADR' $NODE )'
-	option 'netmask'  '$( _ipsystem getvar 'LANMSK' $NODE )'
+	option 'ipaddr'   '$( _ipsystem getvar 'LANADR' $node )'
+	option 'netmask'  '$( _ipsystem getvar 'LANMSK' $node )'
 	option ip6assign '60'
 
 EOF
-	elif [ -n "$LANDEV" ]; then
+	elif [ -n "$landev" ]; then
 		cat >>/etc/config/network <<EOF
 
 config 'interface' 'lan'
-	option 'ifname'   '$LANDEV'
-$( test -n "$LANMAC" && echo "	option 'macaddr' '$LANMAC'" )
+	option 'ifname'   '$landev'
+$( test -n "$lanmac" && echo "	option 'macaddr' '$lanmac'" )
 	option 'proto'    'static'
-	option 'ipaddr'   '$( _ipsystem getvar 'LANADR' $NODE )'
-	option 'netmask'  '$( _ipsystem getvar 'LANMSK' $NODE )'
+	option 'ipaddr'   '$( _ipsystem getvar 'LANADR' $node )'
+	option 'netmask'  '$( _ipsystem getvar 'LANMSK' $node )'
 
 EOF
 	fi
 
 	if   [ -n "$wandev_keep" ]; then
-		WANDEV="$wandev_keep"
-		local wan_ipaddr="$(  _ipsystem getvar 'WANADR' $NODE )"
-		local wan_netmask="$( _ipsystem getvar 'WANMSK' $NODE )"
+		wandev="$wandev_keep"
+		local wan_ipaddr="$(  _ipsystem getvar 'WANADR' $node )"
+		local wan_netmask="$( _ipsystem getvar 'WANMSK' $node )"
 
 		cat >>/etc/config/network <<EOF
 config interface 'wan'
-	option device '$WANDEV'
+	option device '$wandev'
 	option 'proto' 'static'
 	option 'ipaddr'	 '$wan_ipaddr'
 	option 'netmask' '$wan_netmask'
 EOF
-	elif [ -z "$WANDEV" ]; then
+	elif [ -z "$wandev" ]; then
 		printf '%s\n\n' "# no wandev found or singleport-device" >>/etc/config/network
 	else
 		printf '%s\n\n' "# enforced wan" >>/etc/config/network
 		local hide_gateway="#"
-		local wan_ipaddr="$(  _ipsystem getvar 'WANADR' $NODE )"
-		local wan_netmask="$( _ipsystem getvar 'WANMSK' $NODE )"
+		local wan_ipaddr="$(  _ipsystem getvar 'WANADR' $node )"
+		local wan_netmask="$( _ipsystem getvar 'WANMSK' $node )"
 		local wan_gateway=
 		local username password hideip wan_dns
 
-		case "${NODE}_${INSTALLATION}" in
+		case "${node}_${INSTALLATION}" in
 			2_ibfleesensee)
 				wan_ipaddr='62.153.102.43'
 				wan_netmask='255.255.255.248'
@@ -1342,7 +1346,7 @@ EOF
 				wan_gateway="192.168.166.254"
 			;;
 			6_leonardo|2_schoeneck)
-				PROTO="dhcp"
+				proto="dhcp"
 			;;
 			50_ejbw)
 				wan_ipaddr='172.17.0.2'
@@ -1365,16 +1369,16 @@ EOF
 
 		[ -n "$wan_gateway" ] && {
 			GATEWAY='yes'		# for HNA4/olsrd
-			PROTO='static'
+			proto='static'
 			hide_gateway=
 		}
 
-		[ "$PROTO" = 'dhcp' ] && {
+		[ "$proto" = 'dhcp' ] && {
 			GATEWAY='yes'		# for HNA4/olsrd
 		}
 
 		[ -n "$PPPOE_USERNAME" -a -n "$PPPOE_PASSWORD" ] && {
-			PROTO='pppoe'
+			proto='pppoe'
 			GATEWAY='yes'			# for HNA4/olsrd
 			username="$PPPOE_USERNAME"
 			password="$PPPOE_PASSWORD"
@@ -1385,10 +1389,10 @@ EOF
 		cat >>/etc/config/network <<EOF
 
 config 'interface' 'wan'
-	option 'ifname' '$WANDEV'
-$( test -n "$WANMAC" && echo "	option 'macaddr' '$WANMAC'" )
+	option 'ifname' '$wandev'
+$( test -n "$wanmac" && echo "	option 'macaddr' '$wanmac'" )
 $( test -n "$wan_dns" && echo "	option 'wan_dns' '$wan_dns'" )
-	option 'proto' '$PROTO'
+	option 'proto' '$proto'
 	option 'dyndns' '$DYNDNS'
 ${hideip:+#}	option 'ipaddr'	 '$wan_ipaddr'
 ${hideip:+#}	option 'netmask' '$wan_netmask'
@@ -1447,7 +1451,7 @@ for radiocard in 0 1 2 3; do {
 		;;
 	esac
 
-	wlan_ipaddr="$( _ipsystem getvar 'WIFIADR' $NODE )"
+	wlan_ipaddr="$( _ipsystem getvar 'WIFIADR' $node )"
 
 	### radiocard-0
 	# adhoc = .1	adhoc or ap = .1
@@ -1460,12 +1464,12 @@ for radiocard in 0 1 2 3; do {
 	# ap    = .6
 
 	if grep "option network" "/etc/config/wireless" | grep -q "wlanadhoc${network_append}"; then
-		local ip_1stIF_addvalue=$(( ((radiocard + 1) * 2 )     - 1 ))
-		local ip_2ndIF_addvalue=$(( ((radiocard + 1) * 2 ) - 1 - 1 ))
-		wlan_netmsk="$( _ipsystem getvar 'WIFI_DHCP_PRE' $NODE )"
+		local ip_1stif_addvalue=$(( ((radiocard + 1) * 2 )     - 1 ))
+		local ip_2ndif_addvalue=$(( ((radiocard + 1) * 2 ) - 1 - 1 ))
+		wlan_netmsk="$( _ipsystem getvar 'WIFI_DHCP_PRE' $node )"
 	else
-		local ip_1stIF_addvalue=$(( ((radiocard + 1) * 2 ) - 1 - 1 ))
-		wlan_netmsk="$( _ipsystem getvar 'WIFI_PRE' $NODE )"
+		local ip_1stif_addvalue=$(( ((radiocard + 1) * 2 ) - 1 - 1 ))
+		wlan_netmsk="$( _ipsystem getvar 'WIFI_PRE' $node )"
 	fi
 
 	cat >>/etc/config/network <<EOF
@@ -1473,21 +1477,21 @@ for radiocard in 0 1 2 3; do {
 ${hide_wifi}config 'interface' 'wlan${network_append}'
 #${hide_wifi}	option 'ifname'	'$wlan_ifname'
 ${hide_wifi}	option 'proto'	'static'
-${hide_wifi}	option 'ipaddr'	 '$( ipv4address_plus_x "$wlan_ipaddr" "$ip_1stIF_addvalue" )'
+${hide_wifi}	option 'ipaddr'	 '$( ipv4address_plus_x "$wlan_ipaddr" "$ip_1stif_addvalue" )'
 ${hide_wifi}	option 'netmask' '$( _net cidr2mask "$wlan_netmsk" )'
 
 EOF
 
 	grep "option network" "/etc/config/wireless" | grep -q "wlanadhoc${network_append}" || continue
 
-	wlan_netmsk="$( _ipsystem getvar 'WIFI_PRE' $NODE )"
+	wlan_netmsk="$( _ipsystem getvar 'WIFI_PRE' $node )"
 
 	cat >>/etc/config/network <<EOF
 
 ${hide_wifi}config 'interface' 'wlanadhoc${network_append}'
 #${hide_wifi}	option 'ifname'	'$wlan_ifname'
 ${hide_wifi}	option 'proto'	'static'
-${hide_wifi}	option 'ipaddr'	 '$( ipv4address_plus_x "$wlan_ipaddr" "$ip_2ndIF_addvalue" )'
+${hide_wifi}	option 'ipaddr'	 '$( ipv4address_plus_x "$wlan_ipaddr" "$ip_2ndif_addvalue" )'
 ${hide_wifi}	option 'netmask' '$( _net cidr2mask "$wlan_netmsk" )'
 
 EOF
@@ -1495,7 +1499,7 @@ EOF
 
 } done
 
-	case "${NODE}_${INSTALLATION}" in
+	case "${node}_${INSTALLATION}" in
 		'348_liszt28'*)
 			GATEWAY='yes'
 			alias_network='lan'
@@ -1532,11 +1536,11 @@ EOF
 
 _config_dhcp()			# domain = .olsr
 {
-	local NODE="$1"
+	local node="$1"
 	local wan_dns="$( uci get network.wan.dns )"
 	local hide resolv_conf leasefile
 
-	case "${NODE}_${INSTALLATION}" in
+	case "${node}_${INSTALLATION}" in
 		8_rehungen*)
 			hide='#'
 			DNSSERVER='10.10.254.33'
@@ -1587,17 +1591,17 @@ $hide	list notinterface	wan
 
 config dhcp lan
 	option interface	lan
-	option start 		$( _ipsystem getvar 'LANDHCPSTART' $NODE )
-	option limit		$( _ipsystem getvar 'LANDHCPNUM' $NODE )
+	option start 		$( _ipsystem getvar 'LANDHCPSTART' $node )
+	option limit		$( _ipsystem getvar 'LANDHCPNUM' $node )
 	option leasetime	2h
 	option force		1
 	option ignore		${DHCP_IGNORE_LAN:-0}
 
 config dhcp wlan
 	option interface	wlan
-	option start 		$( _ipsystem getvar 'WIFIDHCPSTART' $NODE )
-	option netmask		$( _net cidr2mask "$( _ipsystem getvar 'WIFI_DHCP_PRE' $NODE )" )	# maybe lower than wifimask
-	option limit		$( _ipsystem getvar 'WIFIDHCPNUM' $NODE )				# fixme! better: 21
+	option start 		$( _ipsystem getvar 'WIFIDHCPSTART' $node )
+	option netmask		$( _net cidr2mask "$( _ipsystem getvar 'WIFI_DHCP_PRE' $node )" )	# maybe lower than wifimask
+	option limit		$( _ipsystem getvar 'WIFIDHCPNUM' $node )				# fixme! better: 21
 	option leasetime	1h
 	option force		1
 	option ignore		${DHCP_IGNORE_WLAN:-0}
@@ -1628,6 +1632,7 @@ _config_olsrd()		# example here: http://olsr.org/git/?p=olsrd.git;a=blob;f=files
 
 	usable_wifi_networks()
 	{
+		local name
 		local i=0
 
 		while name="$( uci -q get "wireless.@wifi-iface[$i].network" )"; do {

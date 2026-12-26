@@ -46,29 +46,29 @@ interpret_neigh()
 
 func_interpret_neigh()		# NEIGH="~ 909 : 10.63.156.193 : 10.63.144.193 : COST : 0.360 : 0.372 : 7.439 : 2 : 12 : 5.5"
 {
-	local CONSTRUCT="$2"
-	local ELEMENT="$1"
+	local construct="$2"
+	local element="$1"
 
-	log "interpret_neigh: conctruct: '$CONSTRUCT' element: '$ELEMENT'"
+	log "interpret_neigh: conctruct: '$construct' element: '$element'"
 
-	case $ELEMENT in
+	case $element in
 		nneigh)
-			echo $CONSTRUCT | cut -d: -f1 | cut -b2-
+			echo $construct | cut -d: -f1 | cut -b2-
 		;;
 		ncost)
-			echo $CONSTRUCT | cut -d: -f7
+			echo $construct | cut -d: -f7
 		;;
 		ndev)
-			echo $CONSTRUCT | cut -b1
+			echo $construct | cut -b1
 		;;
 		tx_rate)
-			echo $CONSTRUCT | cut -d: -f9
+			echo $construct | cut -d: -f9
 		;;
 		tx_throughput)
-			echo $CONSTRUCT | cut -d: -f10
+			echo $construct | cut -d: -f10
 		;;
 		tx_both)
-			echo "$( echo $CONSTRUCT | cut -d: -f9 )/$( echo $CONSTRUCT | cut -d: -f10 )mbit"
+			echo "$( echo $construct | cut -d: -f9 )/$( echo $construct | cut -d: -f10 )mbit"
 		;;
 	esac
 }
@@ -89,12 +89,12 @@ func_nodenumber2hostname ()	# 982 = "E1-116-AP"
 func_hostname_short ()		# E3-323-MESH = E3-323 ... E1-116-AP = E1-116
 {
 	local HOSTNAME="$1"
-	local OUT
+	local out
 
-	OUT="$( echo $HOSTNAME | sed -n 's/^\(.*-.*\)-.*/\1/p' )"
-	[ -z "$OUT" ] && OUT="$HOSTNAME"
+	out="$( echo $HOSTNAME | sed -n 's/^\(.*-.*\)-.*/\1/p' )"
+	[ -z "$out" ] && out="$HOSTNAME"
 
-	echo "$OUT"
+	echo "$out"
 }
 
 func_node_is_wired_with_node_in_ap_mode ()

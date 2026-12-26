@@ -15,7 +15,7 @@ else
 	/var/www/scripts/send_sms.sh "liszt28" "0176/24223419" "Server intercity-vpn.de/84.38.67.43 has started"
 #	echo 20 >/proc/sys/vm/swappiness
 
-	# generated regulary in 'crontab_example'
+	# generated regularly in 'crontab_example'
 	[ -e '/var/www/backup_tmpdir.tar.gz' ] && {
 		tar tf '/var/www/backup_tmpdir.tar.gz' && {
 			cd / || exit 1

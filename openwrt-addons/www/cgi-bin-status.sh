@@ -59,10 +59,11 @@ remote_hops()
 
 output_table()
 {
+	local bytes_rx bytes_tx
 	local funcname='output_table'
 	local file='/tmp/OLSR/LINKS.sh'
 	local line word remote_hostname iface_out iface_out_color mac snr bgcolor toggle rx_mbytes tx_mbytes all gw_file report
-	local LOCAL REMOTE LQ NLQ COST COUNT=0 cost_int cost_color snr_color dev channel metric gateway gateway_percent vpn_proto
+	local LOCAL REMOTE LQ NLQ COST cost_int cost_color snr_color dev channel metric gateway gateway_percent vpn_proto
 	local head_list neigh_list neigh_file neigh age inet_offer cost_best cost_best_time th_insert mult_ip count cost_align i
 #	local noisefloor
 	local symbol_infinite='<big>&infin;</big>' metric_ok='false'

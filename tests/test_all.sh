@@ -1,6 +1,9 @@
 #!/bin/sh
+[ -r '/tmp/loader' ] || {
+	printf '%s\n' "ERROR: '/tmp/loader' missing - run: sudo openwrt-addons/etc/kalua_init 'test'" >&2
+	exit 1
+}
 . /tmp/loader
-export PATH="/tmp/ctags:/home/bastian/.local/bin:$PATH"		# FIXME!
 
 # TODO:
 # - find too wide functions/files with:
@@ -15,6 +18,83 @@ export PATH="/tmp/ctags:/home/bastian/.local/bin:$PATH"		# FIXME!
 log()
 {
 	logger -s -- "$1"
+}
+
+require_tools()
+{
+	local missing=0 tool bin hint
+
+	for tool in git ctags shellcheck codespell shfmt jq awk tidy logger; do
+		case "$tool" in
+			'git') hint="install Debian package: git" ;;
+			'ctags') hint="install Debian package: universal-ctags" ;;
+			'shellcheck') hint="install Debian package: shellcheck" ;;
+			'codespell') hint="install Debian package: codespell" ;;
+			'shfmt') hint="install Debian package: shfmt (or ~/go/bin/shfmt)" ;;
+			'jq') hint="install Debian package: jq" ;;
+			'awk') hint="install Debian package: gawk or mawk" ;;
+			'tidy') hint="install Debian package: tidy" ;;
+			'logger') hint="install Debian package: bsdutils" ;;
+		esac
+
+		bin="$( command -v "$tool" 2>/dev/null )"
+		if [ "$tool" = 'shfmt' ] && [ -z "$bin" ] && [ -x "$HOME/go/bin/shfmt" ]; then
+			bin="$HOME/go/bin/shfmt"
+		fi
+
+		if [ -z "$bin" ]; then
+			log "[ERROR] missing required tool '$tool' - $hint"
+			missing=$(( missing + 1 ))
+			continue
+		fi
+
+		case "$tool" in
+			'ctags')
+				"$bin" --version 2>/dev/null | grep -q 'Universal Ctags' || {
+					log "[ERROR] broken/wrong '$tool' - $hint"
+					missing=$(( missing + 1 ))
+				}
+			;;
+			'shfmt')
+				"$bin" --help 2>&1 | grep -q -- '--to-json' || {
+					log "[ERROR] '$tool' does not support --to-json - $hint"
+					missing=$(( missing + 1 ))
+				}
+			;;
+			'awk')
+				"$bin" 'BEGIN { exit 0 }' >/dev/null 2>&1 || {
+					log "[ERROR] '$tool' is not working - $hint"
+					missing=$(( missing + 1 ))
+				}
+			;;
+			'git'|'shellcheck'|'codespell'|'jq'|'tidy')
+				"$bin" --version >/dev/null 2>&1 || {
+					log "[ERROR] '$tool' is broken - $hint"
+					missing=$(( missing + 1 ))
+				}
+			;;
+			*)
+			;;
+		esac
+	done
+
+	if [ "$( id -u )" -ne 0 ]; then
+		if ! command -v sudo >/dev/null 2>&1 || ! sudo -n true >/dev/null 2>&1; then
+			log "[ERROR] running as non-root needs passwordless 'sudo' (or run as root)"
+			missing=$(( missing + 1 ))
+		fi
+	fi
+
+	if [ ! -r 'tests/codespell-ignore-words.txt' ]; then
+		log "[ERROR] missing 'tests/codespell-ignore-words.txt' - aborting"
+		missing=$(( missing + 1 ))
+	fi
+
+	if [ "$missing" -gt 0 ]; then
+		log "[ERROR] aborting: $missing required tool(s) missing or broken"
+		return 1
+	fi
+	return 0
 }
 
 list_shellfunctions()
@@ -52,6 +132,7 @@ list_shellfunctions()
 
 show_shellfunction_usage_count()
 {
+	local without_first_underliner
 	echo '?/?'	# FIXME!
 	return 0
 
@@ -207,6 +288,7 @@ function_too_large()
 
 function_too_wide()
 {
+	local line
 	local name="$1"
 	local file="$2"
 	local file_origin="$3"
@@ -379,9 +461,12 @@ test_loader_metafunction()
 
 	# reload:
 	log "[test] loader-reload"
+	local autotest_path="$PATH"
 	unset -f _
 	_ t && return 1		# must fail
 	. /tmp/loader
+	PATH="$autotest_path"
+	export PATH
 	_ t || return 1
 	log "[test] loader-reload OK: USER: $USER HOME: $HOME"
 
@@ -398,9 +483,12 @@ test_loader_metafunction()
 
 run_test()
 {
+	local number
 	local force_file="$1"
 	local shellcheck_bin ignore file tempfile filelist ip hash1 hash2
-	local codespell_bin size1 size2 line line_stripped i list name sc_list
+	local shfmt_bin jq_bin scope_checker scope_filelist scope_rc
+	local codespell_bin codespell_ignore codespell_output codespell_rc codespell_lines
+	local size1 size2 line line_stripped i list name sc_list
 	local codespell_errors=0
 	local codespell_file='/dev/shm/codespell.txt'
 	local func_too_large=0
@@ -410,6 +498,11 @@ run_test()
 	local good='true'
 	local tab='	'
 	local functions_overall=0 functions_checked=0
+
+	: >"$codespell_file"
+	require_tools || return 1
+	codespell_bin="$( command -v codespell 2>/dev/null )" || return 1
+	codespell_ignore='tests/codespell-ignore-words.txt'
 
 	log "echo '\$HARDWARE' + '\$SHELL' + '\$USER' + diskspace"
 	echo "'$HARDWARE' + '$SHELL' + '$USER'"
@@ -482,7 +575,8 @@ run_test()
 	[ -e ~/.cabal/bin/shellcheck ] && shellcheck_bin=~/.cabal/bin/shellcheck
 
 	if [ -z "$shellcheck_bin" ]; then
-		log "[OK] shellcheck not installed - no deeper tests"
+		log "[ERROR] required tool 'shellcheck' missing - aborting"
+		return 1
 	else
 		$shellcheck_bin --version
 		# SC1090: Can't follow non-constant source. Use a directive to specify location.
@@ -694,56 +788,33 @@ run_test()
 
 					count_files=$(( count_files + 1 ))
 
-					if command -v codespell >/dev/null; then
-						case "$file" in
-							*'i18n')
-								# remove lines with non-english words
-								grep -v "de)\|ru)\|da)\|ja)\|fr)" "$tempfile" >"$tempfile.tmp"
-								mv "$tempfile.tmp" "$tempfile"
-							;;
-							*'random_username'|*'test_all.sh')
-#								codespell_bin="codespell --dictionary='$tempfile.dict'"
-								codespell_bin='codespell'
+					case "$file" in
+						*'i18n')
+							# remove lines with non-english words
+							grep -v "de)\|ru)\|da)\|ja)\|fr)" "$tempfile" >"$tempfile.tmp"
+							mv "$tempfile.tmp" "$tempfile"
+						;;
+						*)
+						;;
+					esac
 
-								# churchs->churches, disabled: is a shoebrand'
-								sed -i 's/churchs/churches/g' "$tempfile"
-							;;
-							*)
-								codespell_bin='codespell'
-#								[ -e "$tempfile.dict" ] && rm -f "$tempfile.dict"
-							;;
-						esac
+					codespell_output="$( "$codespell_bin" --ignore-words="$codespell_ignore" "$tempfile" 2>&1 )"
+					codespell_rc=$?
 
-						# TODO: better use dictionary?
-						# mute/trick codespell for some false positives
-						sed -i 's/als/also/g' "$tempfile"
-						sed -i 's/oder/or/g' "$tempfile"
-						sed -i 's/SIGNATUR/SIGNATURE/g' "$tempfile"
-						sed -i 's/technik/technique/g' "$tempfile"
-						sed -i 's/TECHNIK/TECHNIQUE/g' "$tempfile"
-						sed -i 's/manuell/manual/g' "$tempfile"
-						sed -i 's/wan/wan_interface/g' "$tempfile"
-						sed -i 's/WAN/WAN_interface/g' "$tempfile"
-						sed -i 's|ND|AND|g' "$tempfile"		# e.g. 841/ND
-						sed -i 's|nd|and|g' "$tempfile"		# e.g. 841/ND
-						sed -i 's/usign/using/g' "$tempfile"
-						sed -i 's/doubleclick/double-click/g' "$tempfile"
-						sed -i 's/lokal/Lokalisierung/g' "$tempfile"
-						sed -i 's/Normale/Normalisierung/g' "$tempfile"
-						sed -i 's/Programm/Program/g' "$tempfile"
-						sed -i 's/Elemente/Elements/g' "$tempfile"
-						sed -i 's/Paket/Pakets/g' "$tempfile"
+					if [ -z "$codespell_output" ] && [ "$codespell_rc" -eq 0 ]; then
+						log "[OK] codespell '$file'"
+					else
+						log "[ERROR] try: $codespell_bin '$file' (rc: $codespell_rc)"
+						good='false'
+						codespell_lines=0
 
-						# https://github.com/lucasdemarchi/codespell/issues/63 -> TODO: returncode fixed
-						if $codespell_bin "$tempfile" | wc -l | xargs test 0 -eq; then
-							log "[OK] codespell '$file'"
-						else
-							log "[ERROR] try: $codespell_bin '$file'"
-							$codespell_bin "$file"
+						if [ -n "$codespell_output" ]; then
+							codespell_lines=$( printf '%s\n' "$codespell_output" | grep -c . )
+							printf '%s\n' "$codespell_output"
 
 							{
 								echo "# file: $file"
-								$codespell_bin "$tempfile" | while read -r line; do {
+								printf '%s\n' "$codespell_output" | while read -r line; do {
 									echo "$line"
 
 									number="$( echo "$line" | cut -d':' -f2 )"
@@ -752,11 +823,10 @@ run_test()
 								} done
 								echo
 							} >>"$codespell_file"
-
-#							good='false'
+						else
+							codespell_lines=1
 						fi
-					else
-						log "[OK] no spellcheck - please install 'https://github.com/lucasdemarchi/codespell'"
+						codespell_errors=$(( codespell_errors + codespell_lines ))
 					fi
 				;;
 				*)
@@ -839,17 +909,43 @@ run_test()
 		log "[OK] hint: $func_too_large/$count_functions functions ($(( (func_too_large * 100) / count_functions ))%) are too large"
 		log "[OK] hint: $func_too_wide/$count_functions functions ($(( (func_too_wide * 100) / count_functions ))%) are too wide"
 
-		[ "$good" = 'false' ] && return 1
+	fi
+
+	log 'variable scope / naming check'
+	shfmt_bin="$( command -v shfmt 2>/dev/null )"
+	[ -z "$shfmt_bin" ] && [ -x "$HOME/go/bin/shfmt" ] && shfmt_bin="$HOME/go/bin/shfmt"
+	jq_bin="$( command -v jq 2>/dev/null )"
+	scope_checker='tests/check_variable_scope.sh'
+
+	if [ -z "$shfmt_bin" ] || [ -z "$jq_bin" ] || ! command -v awk >/dev/null 2>&1 || [ ! -x "$scope_checker" ]; then
+		log "[ERROR] variable-scope prerequisites missing - aborting"
+		return 1
+	fi
+
+	scope_filelist="$TMPDIR/variable_scope_files.$$"
+	scope_rc=0
+	: >"$scope_filelist"
+	find tests openwrt-addons openwrt-build openwrt-monitoring -type f -not -iwholename '*.git*' |
+	while IFS= read -r file; do {
+		if [ "$( _filetype detect_mimetype "$file" )" = 'text/x-shellscript' ]; then
+			printf '%s\n' "$file" >>"$scope_filelist"
+		fi
+	} done
+	"$scope_checker" --list "$scope_filelist" || scope_rc=$?
+	rm -f "$scope_filelist"
+	if [ "$scope_rc" -eq 0 ]; then
+		log "[OK] variable scope check passed"
+	else
+		log "[ERROR] variable scope check failed (see above)"
+		good='false'
 	fi
 
 	if [ -s "$codespell_file" ]; then
-		codespell_errors=$( grep -c ^"$tempfile:" "$codespell_file" )
-
-		log "[ATTENTION] we had $codespell_errors codespell errors:"
+		log "[ERROR] we had $codespell_errors codespell errors:"
 		echo
 		cat "$codespell_file"
 		echo
-		log "[ATTENTION] end of the $codespell_errors spelling mistakes"
+		log "[ERROR] end of the $codespell_errors spelling mistakes"
 	else
 		log "[OK] detected 0 codespell mistakes"
 	fi
@@ -859,8 +955,11 @@ run_test()
 
 	log 'cleanup'
 	sudo rm -fR /tmp/loader /tmp/kalua "$TMPDIR/NETPARAM"
+	rm -f "$codespell_file"
 
 	log '[READY]'
+	[ "$good" = 'false' ] && return 1
+	return 0
 }
 
 # do not run if only included

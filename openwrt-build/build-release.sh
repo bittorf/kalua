@@ -91,17 +91,18 @@ log()
 
 show_progress()
 {
+	local build_done build_pending build_progress time_left time_per_image time_spended
 	[ -z "$TIME_START" ] && TIME_START="$( date )"
 	[ -z "$UNIXTIME_START" ] && UNIXTIME_START="$( date +%s )"
 
-	TIME_SPENDED=$(( $(date +%s) - UNIXTIME_START ))
-	BUILD_DONE=$(( BUILD_GOOD + BUILD_BAD + 1 ))
-	TIME_PER_IMAGE=$(( TIME_SPENDED / BUILD_DONE ))
-	BUILD_PENDING=$(( BUILD_ALL - BUILD_DONE ))
-	TIME_LEFT=$(( (TIME_SPENDED * BUILD_PENDING) / 60 ))		# mins
-	BUILD_PROGRESS="[images build: $BUILD_DONE/$BUILD_ALL -> $BUILD_PENDING left - $TIME_PER_IMAGE sec/image - $TIME_LEFT mins left]"
+	time_spended=$(( $(date +%s) - UNIXTIME_START ))
+	build_done=$(( BUILD_GOOD + BUILD_BAD + 1 ))
+	time_per_image=$(( time_spended / build_done ))
+	build_pending=$(( BUILD_ALL - build_done ))
+	time_left=$(( (time_spended * build_pending) / 60 ))		# mins
+	build_progress="[images build: $build_done/$BUILD_ALL -> $build_pending left - $time_per_image sec/image - $time_left mins left]"
 
-	log "# $BUILD_PROGRESS"
+	log "# $build_progress"
 }
 
 if [ -z "$1" ]; then
@@ -175,21 +176,22 @@ exit 0
 
 work()
 {
+	local s0 s2 s3 s4 s5 s6 s7 s8 s9 step threads
 	echo "CONFIG_TARGET_${1:-mpc85xx}=y" >.config
 
-	THREADS=$( grep -sc ^processor /proc/cpuinfo )
-	THREADS=$(( THREADS + 1 ))
+	threads=$( grep -sc ^processor /proc/cpuinfo )
+	threads=$(( threads + 1 ))
 
-	S0='defconfig'
+	s0='defconfig'
 	S1="tools/install $( test "$(id -u)" = 0 && echo FORCE_UNSAFE_CONFIGURE=1 )"
-	S2='toolchain/install'
-	S3='target/compile'
-	S4='package/compile'
-	S5='package/install'
-	S6='package/preconfig'
-	S7='target/install'
-	S8='package/index'
-	S9='clean'
+	s2='toolchain/install'
+	s3='target/compile'
+	s4='package/compile'
+	s5='package/install'
+	s6='package/preconfig'
+	s7='target/install'
+	s8='package/index'
+	s9='clean'
 	# ./scripts/feeds update -a
 	# ./scripts/feeds install -a
 	# make package/symlinks
@@ -198,8 +200,8 @@ work()
 	# deps:
 	# intlttol: apt-get install libxml-parser-perl
 
-	for STEP in "$S0" "$S1" "$S2" "$S3" "$S4" "$S5" "$S6" "$S7" "$S8" "$S9" '' dirclean; do
-		COMMAND="make -j$THREADS $STEP IGNORE_ERRORS=m"
+	for step in "$s0" "$S1" "$s2" "$s3" "$s4" "$s5" "$s6" "$s7" "$s8" "$s9" '' dirclean; do
+		COMMAND="make -j$threads $step IGNORE_ERRORS=m"
 		echo "real: $COMMAND | $( cat /proc/loadavg ) - space: $( du -sh )"
 		/usr/bin/time -f "real %e secs" $COMMAND || break
 	done

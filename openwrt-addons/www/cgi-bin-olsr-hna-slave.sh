@@ -98,16 +98,16 @@ else
 
 	case "$RTABLE" in
 		'slave_version_to_low'*|'error_in_version')
-			dev2slave=
+			DEV2SLAVE=
 		;;
 		*" dev $LANDEV "*)
-			dev2slave="$LANDEV"
+			DEV2SLAVE="$LANDEV"
 			for DEV in $WANDEV $WIFIDEV; do {
 				CHECK_IP="$( _net dev2ip $DEV )" && break
 			} done
 		;;
 		*" dev $WANDEV "*)
-			dev2slave="$WANDEV"
+			DEV2SLAVE="$WANDEV"
 			for DEV in $LANDEV $WIFIDEV; do {
 				CHECK_IP="$( _net dev2ip $DEV )" && break
 			} done
@@ -118,11 +118,11 @@ else
 		;;
 	esac
 
-	[ -n "$dev2slave" ] && {
+	[ -n "$DEV2SLAVE" ] && {
 		ERROR="OK $CHECK_IP"
 
 		# does not hurt if we do it twice
-		add_static_routes "$REMOTE_ADDR" "$netaddr" "$netmask" "$dev2slave"
+		add_static_routes "$REMOTE_ADDR" "$netaddr" "$netmask" "$DEV2SLAVE"
 
 		knowing_hna_already "$netaddr" "$netmask" || {
 			hna_add "$netaddr" "$netmask"

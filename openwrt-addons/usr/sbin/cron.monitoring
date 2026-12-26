@@ -1,7 +1,7 @@
 #!/bin/sh
 . /tmp/loader
 
-funcname='heartbeat'
+SCRIPTNAME='heartbeat'
 ARG1="$1"		# sam = send_alive_message|fast|full
 ARG2="$2"
 
@@ -25,7 +25,7 @@ elif [ -n "$LOWMEM" ]; then
 		ARG1='fast'
 	fi
 elif [ "$( uci get network.lan.type )" = 'bridge' -a -z "$NODENUMBER" -a -z "$CONFIG_PROFILE" ]; then
-	_log it $funcname daemon alert 'lost config'
+	_log it $SCRIPTNAME daemon alert 'lost config'
 
 	if _net has_default_route; then
 		NODENUMBER=2
@@ -74,7 +74,7 @@ serveranswer_ok()
 }
 
 if [ -n "$NODENUMBER" -a "$ARG1" != 'fast' ]; then
-	_log it $funcname daemon debug "start"
+	_log it $SCRIPTNAME daemon debug "start"
 
 	_system include
 	_sanitizer include
@@ -130,7 +130,7 @@ if [ -n "$NODENUMBER" -a "$ARG1" != 'fast' ]; then
 			WIFIMAC="$( _sanitizer run "$( uci -q get wireless.radio0.macaddr )" hex )"
 			[ -z "$WIFIMAC" ] && {
 				bool_true 'wireless.radio0.disabled' || {
-					_log it $funcname daemon alert 'empty wifimac, rebuilding netparam'
+					_log it $SCRIPTNAME daemon alert 'empty wifimac, rebuilding netparam'
 					_netparam check
 
 					random_mac()
@@ -346,7 +346,7 @@ if [ -n "$NODENUMBER" -a "$ARG1" != 'fast' ]; then
 		esac
 
 		if [ "$PUBIP" != "$PUBIP_OLD" ]; then
-			_log it $funcname daemon info "public IP changed: '$PUBIP_OLD' -> '$PUBIP'"
+			_log it $SCRIPTNAME daemon info "public IP changed: '$PUBIP_OLD' -> '$PUBIP'"
 			ARG1="send_alive_message"
 
 			# renew dyndns: fixme! must be called via hotplug
@@ -367,10 +367,10 @@ if [ -n "$NODENUMBER" -a "$ARG1" != 'fast' ]; then
 				}
 			}
 		else
-			_log it $funcname daemon info "[OK] not changed public IP: $PUBIP - no speedcheck, see '/tmp/MY_PUBLIC_IP'"
+			_log it $SCRIPTNAME daemon info "[OK] not changed public IP: $PUBIP - no speedcheck, see '/tmp/MY_PUBLIC_IP'"
 		fi
 	else
-		_log it $funcname daemon info "public IP cannot be sanitized to ip4: '$PUBIP'"
+		_log it $SCRIPTNAME daemon info "public IP cannot be sanitized to ip4: '$PUBIP'"
 		PUBIP=
 	fi
 
@@ -513,9 +513,9 @@ if [ -n "$NODENUMBER" -a "$ARG1" != 'fast' ]; then
 	if only_one_wired_neigh; then		# fixme! always return a sorted list of all wired neighs
 
 		C="%3a"		# html-code for ':'
-		wired_neigh_ip="$( echo "$NEIGH" | sed -n "s/^.*-[0-9]*${C}${LANADR}${C}\([0-9]\{1,3\}\.[0-9]\{1,3\}\.[0-9]\{1,3\}\.[0-9]\{1,3\}\)${C}COST${C}.*/\1/p" )"
+		WIRED_NEIGH_IP="$( echo "$NEIGH" | sed -n "s/^.*-[0-9]*${C}${LANADR}${C}\([0-9]\{1,3\}\.[0-9]\{1,3\}\.[0-9]\{1,3\}\.[0-9]\{1,3\}\)${C}COST${C}.*/\1/p" )"
 
-		N0="$( get_sorted_first_ip "$LANADR" "$wired_neigh_ip" )"
+		N0="$( get_sorted_first_ip "$LANADR" "$WIRED_NEIGH_IP" )"
 	else
 		N0=
 	fi
@@ -580,31 +580,31 @@ grep -q ^"ip_tables " /proc/modules && {
 	DATE_LOCAL_HUMAN="$( date +%d%b%Y-%Huhr%M )"
 
 	if pidof olsrd >/dev/null; then
-		olsrrestartcount="$( _olsr uptime restarts_get )"
+		OLSRRESTARTCOUNT="$( _olsr uptime restarts_get )"
 	else
-		olsrrestartcount="off"
+		OLSRRESTARTCOUNT="off"
 	fi
 
-	pidof bat_events >/dev/null && olsrrestartcount="batman+$olsrrestartcount"
+	pidof bat_events >/dev/null && OLSRRESTARTCOUNT="batman+$OLSRRESTARTCOUNT"
 
 	grep -qs "sched: RT throttling activated" "/tmp/dmesg.log" && {
 		# seconds from klog, when 'throttling' was detected
-		k0="$( grep "sched: RT throttling activated" /tmp/dmesg.log | cut -d'.' -f1 | sed 's/[^0-9]//g' )"
+		K0="$( grep "sched: RT throttling activated" /tmp/dmesg.log | cut -d'.' -f1 | sed 's/[^0-9]//g' )"
 	}
 
 	[ -e "/tmp/dmesg.boot" ] && {
-		k1="$( sed -n '$=' "/tmp/dmesg.boot" || k1=0 )"
+		K1="$( sed -n '$=' "/tmp/dmesg.boot" || K1=0 )"
 	}
 
 	[ -e "/tmp/dmesg.log" ] && {
-		read -r k2 2>/dev/null <'/tmp/dmesg.counter' || k2=0
-		k2=$(( k2 + k1 ))
+		read -r K2 2>/dev/null <'/tmp/dmesg.counter' || K2=0
+		K2=$(( K2 + K1 ))
 	}
 
-	k3=0
+	K3=0
 	for COREDUMP in /www/coredumps/*.core /www/keep/coredumps/*.core; do {
 		if [ -s "$COREDUMP" ]; then
-			k3=$(( k3 + 1 ))
+			K3=$(( K3 + 1 ))
 		else
 			[ -e "$COREDUMP" ] && {
 				# is 0 byte
@@ -614,19 +614,19 @@ grep -q ^"ip_tables " /proc/modules && {
 		fi
 	} done
 
-	[ -s "$COREDUMP" ] || k3=$(( k3 + $( _file lines '/www/coredumps/old.txt' ) - 1 ))
+	[ -s "$COREDUMP" ] || K3=$(( K3 + $( _file lines '/www/coredumps/old.txt' ) - 1 ))
 
 	QUERY=
 	QUERY="${QUERY}local=$DATE_LOCAL_HUMAN&mail=$ADMINEMAIL&phone=$ADMINPHONE&time=$TIME&services=$SERVICES&pubkey=$SSH_PUBKEY_FP"
 	QUERY="${QUERY}&node=$NODENUMBER&city=$FFF_CITY&mac=$WIFIMAC&hostname=$( _sanitizer run "${HOSTNAME:-emptyhost}" hostname urlvalue )"
 	QUERY="${QUERY}&latlon=$LATLON&update=$UPDATE&wifidrv=$DRIVER&olsrver=$OLSRVER"
-	QUERY="${QUERY}&olsrrestartcount=${olsrrestartcount}&olsrrestarttime=$( _olsr uptime restart_time )"
+	QUERY="${QUERY}&olsrrestartcount=${OLSRRESTARTCOUNT}&olsrrestarttime=$( _olsr uptime restart_time )"
 	QUERY="${QUERY}&portfw=$( _sanitizer run "$( uci -q get firewall.@portfw[0].portfw )" urlvalue )&optimizenlq=$( uci -q get wireless.@auto_optimize[0].nlq )&optimizeneigh=$( uci -q get wireless.@auto_optimize[0].neigh )"
 	QUERY="${QUERY}&txpwr=$TXPWR&wifimode=$WIFIMODE&channel=$CHANNEL&mrate=$MRATE&hw=$HW&frag=$FRAG&rts=$RTS&pfilter=$PFILTER"
 	QUERY="${QUERY}&gmodeprot=${GMODEPROT:=0}&gmode=${GMODE:=0}&profile=$CONFIG_PROFILE&noise=$NOISE&rssi=$SIGNAL&distance=$DISTANCE"
 	QUERY="${QUERY}&version=$VERSION&reboot=$REBOOT&up=$UPTIME&load=$CPU_LOAD&forwarded=$FORWARDED&essid=$ESSID&bssid=$BSSID"
 	QUERY="${QUERY}&gw=$GW&gwnode=$GWNODE&etx2gw=$ETX2GW&hop2gw=$HOP2GW&neigh=$NEIGH&users=$USERS&pubip=$PUBIP&sens=$SENS"
-	QUERY="${QUERY}&k0=$k0&k1=$k1&k2=$k2&k3=$k3"
+	QUERY="${QUERY}&k0=$K0&k1=$K1&k2=$K2&k3=$K3"
 	QUERY="${QUERY}&v1=$( uname -r )"
 	QUERY="${QUERY}&v2=$OPENWRT_REV"
 	QUERY="${QUERY}&s1=$( _switch show )"
@@ -693,8 +693,8 @@ grep -q ^"ip_tables " /proc/modules && {
 	QUERY="${QUERY}&w1=$( cat "/tmp/STATS_WIFI_RESTARTS.$WIFIDEV" 2>/dev/null )"
 	QUERY="${QUERY}&w2=$( _wifi phy_uptime "$WIFIDEV" )"
 
-	read -r reason 2>/dev/null <"/tmp/STATS_WIFI_RESTARTS.$WIFIDEV.reason"
-	QUERY="${QUERY}&w3=$( _sanitizer run "$reason" urlvalue )"
+	read -r REASON 2>/dev/null <"/tmp/STATS_WIFI_RESTARTS.$WIFIDEV.reason"
+	QUERY="${QUERY}&w3=$( _sanitizer run "$REASON" urlvalue )"
 
 	usbport_something_is_plugged_in()
 	{
@@ -740,7 +740,7 @@ grep -q ^"ip_tables " /proc/modules && {
 	}
 
 	KEEP_ALIVE_URL="$( uci -q get system.@monitoring[0].url || echo 'http://intercity-vpn.de/networks/lost' )/meshrdf/"
-	_log it $funcname daemon debug "ready: URL: $KEEP_ALIVE_URL"
+	_log it $SCRIPTNAME daemon debug "ready: URL: $KEEP_ALIVE_URL"
 
 	[ "$UPTIME" -lt 2 ] && {
 		ARG1="send_alive_message"
@@ -748,13 +748,13 @@ grep -q ^"ip_tables " /proc/modules && {
 	}
 
 	if [ -n "$KEEP_ALIVE_URL" ] && [ "$ARG1" = "send_alive_message" -o "$ARG1" = "sam" ]; then
-		_log it $funcname daemon info "sending keepalive to: '${KEEP_ALIVE_URL} [...]'"
+		_log it $SCRIPTNAME daemon info "sending keepalive to: '${KEEP_ALIVE_URL} [...]'"
 		[ -z "$ARG2" ] && _log sleep send_alive_jitter "$( _math random_integer 0 60 )" step 10
 
 		_ntp set
 
 		[ -e '/www/backup_archiv_node_data' ] && {			# see _system reboot_safe()
-			_log it $funcname daemon info "found node-data backup, including"
+			_log it $SCRIPTNAME daemon info "found node-data backup, including"
 
 			mv "$TMPDIR/ARCHIV_MONITORING" "$TMPDIR/ARCHIV_MONITORING.temp"		# copy backup-file
 			mv '/www/backup_archiv_node_data' "$TMPDIR/ARCHIV_MONITORING"		# on top of
@@ -789,13 +789,13 @@ grep -q ^"ip_tables " /proc/modules && {
 					# wget -O - "${KEEP_ALIVE_URL}?log=$REQUEST"
 					# check length of QUERY_STRING on server
 					[ ${#QUERY} -gt 8000 ] && {
-						_log it $funcname daemon info "ignoring long line: '${#QUERY}' bytes"
+						_log it $SCRIPTNAME daemon info "ignoring long line: '${#QUERY}' bytes"
 						continue
 					}
 
 					case "$QUERY" in
 						'log='*)
- 							_log it $funcname daemon debug "send log-message"
+ 							_log it $SCRIPTNAME daemon debug "send log-message"
 							# time=... is appended in log()
  							QUERY="${QUERY}&hostname=$HOSTNAME&mac=$WIFIMAC&rev=$OPENWRT_REV&config=$CONFIG_PROFILE"
  						;;
@@ -805,30 +805,30 @@ grep -q ^"ip_tables " /proc/modules && {
 					esac
 
 					if [ -e "$TMPDIR/ARCHIV_MONITORING.errors" ]; then
-						read -r errors_overall <"$TMPDIR/ARCHIV_MONITORING.errors"
+						read -r ERRORS_OVERALL <"$TMPDIR/ARCHIV_MONITORING.errors"
 					else
-						errors_overall=0
+						ERRORS_OVERALL=0
 					fi
 
-					i=0
+					RETRY=0
 					OUT=
 					while ! serveranswer_ok "$OUT"; do {
-						OUT="$( _curl it "${KEEP_ALIVE_URL}?${QUERY}&e0=$i&e1=$errors_overall" )" || {
-							sleep $i
+						OUT="$( _curl it "${KEEP_ALIVE_URL}?${QUERY}&e0=$RETRY&e1=$ERRORS_OVERALL" )" || {
+							sleep $RETRY
 						}
 
 						_watch coredump 'during: monitoring'
 						_watch dns_resolution
 
-						i=$(( i + 1 ))
-						test $i -lt 10 || break
+						RETRY=$(( RETRY + 1 ))
+						test $RETRY -lt 10 || break
 					} done
 
-					errors_overall=$(( errors_overall + i - 1 ))
-					echo "$errors_overall" >"$TMPDIR/ARCHIV_MONITORING.errors"
+					ERRORS_OVERALL=$(( ERRORS_OVERALL + RETRY - 1 ))
+					echo "$ERRORS_OVERALL" >"$TMPDIR/ARCHIV_MONITORING.errors"
 
  					if serveranswer_ok "$OUT"; then
- 						_log it $funcname daemon debug "send alive-line: $LINENUMBER_LAST_SUCCESS - $OUT - i: $i"
+ 						_log it $SCRIPTNAME daemon debug "send alive-line: $LINENUMBER_LAST_SUCCESS - $OUT - i: $RETRY"
 
 						case "$QUERY" in
 							*'secret='*)
@@ -843,7 +843,7 @@ grep -q ^"ip_tables " /proc/modules && {
 							}
 						}
 					else
- 						_log it $funcname daemon info "send alive-line: something went wrong at line '$LINENUMBER_LAST_SUCCESS' - ending ('${KEEP_ALIVE_URL}?${QUERY}' -> '$OUT')"
+ 						_log it $SCRIPTNAME daemon info "send alive-line: something went wrong at line '$LINENUMBER_LAST_SUCCESS' - ending ('${KEEP_ALIVE_URL}?${QUERY}' -> '$OUT')"
 
  						# FIXME! this is a workaround for only sending lines, which we have not send yet
 						sed -n "$LINENUMBER_LAST_SUCCESS,999p" "$TMPDIR/ARCHIV_MONITORING" >"$TMPDIR/ARCHIV_MONITORING.tmp"
@@ -858,10 +858,10 @@ grep -q ^"ip_tables " /proc/modules && {
  				;;
  				*)
 					if [ "$MAPAPI" = 'send' ]; then
-						_log it $funcname daemon debug "send alive normally ended"
+						_log it $SCRIPTNAME daemon debug "send alive normally ended"
 						echo >>"$TMPDIR/ARCHIV_MONITORING" "# alive-message was send @ $DATE_LOCAL_HUMAN (normal exit...)"
 					else
-						_log it $funcname daemon info "send alive without success"
+						_log it $SCRIPTNAME daemon info "send alive without success"
 						echo >>$SCHEDULER '_watch monitoring force'
 					fi
 
@@ -871,5 +871,5 @@ grep -q ^"ip_tables " /proc/modules && {
 		} done
 	fi
 else
-	_log it $funcname daemon debug "fastmode - no data_collection"
+	_log it $SCRIPTNAME daemon debug "fastmode - no data_collection"
 fi

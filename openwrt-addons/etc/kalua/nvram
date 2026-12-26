@@ -12,79 +12,79 @@ _nvram_get()
 
 _nvram_set()			# _nvram set varA valueA	// sets value
 {				# _nvram set commit message	// commit changes
-	local FUNC="nvram_set"	# _nvram set variableA		// no value = unset
-	local VAR="$1"		# _nvram set varB valueB simu   // just simulates this function for debugging
-	local SIMULATE="$3"	# _nvram set commit - simu	// simulating commit
-	local ERROR_MSG=
+	local func="nvram_set"	# _nvram set variableA		// no value = unset
+	local var="$1"		# _nvram set varB valueB simu   // just simulates this function for debugging
+	local simulate="$3"	# _nvram set commit - simu	// simulating commit
+	local error_msg=
 
-	case "$VAR" in
+	case "$var" in
 		"system.@profile[0].name")
-			VAR="fff_profile"	# workaround for b0rken profile_set()
+			var="fff_profile"	# workaround for b0rken profile_set()
 		;;
 	esac
 
-	if [ -n "$SIMULATE" ] || [ -e /tmp/SIMULATE ]; then
-		SIMULATE="simulate"
-		FUNC="${FUNC}_simulated"		# fixme! maybe monitor all changes to a file which is removed after commit?
+	if [ -n "$simulate" ] || [ -e /tmp/SIMULATE ]; then
+		simulate="simulate"
+		func="${func}_simulated"		# fixme! maybe monitor all changes to a file which is removed after commit?
 	fi
 
-	[ "$VAR" = "commit" ] && {
-		local COMMIT_REASON="${2:-no_reason_given}"
+	[ "$var" = "commit" ] && {
+		local commit_reason="${2:-no_reason_given}"
 
 		[ -e /tmp/PROFILE_SET ] && {
-			_log it $FUNC daemon crit "error - cannot commit - lockfile '/tmp/PROFILE_SET' exists"
+			_log it $func daemon crit "error - cannot commit - lockfile '/tmp/PROFILE_SET' exists"
 			return 1
 		}
 
-		[ -z "$SIMULATE" ] && {
-			_log it $FUNC daemon debug "committing changes - reason: '$COMMIT_REASON'"
+		[ -z "$simulate" ] && {
+			_log it $func daemon debug "committing changes - reason: '$commit_reason'"
 
 			nvram commit 2>/tmp/NVRAM_COMMIT_$$	# command always returns 0, even if
 								# "low mem, couldn't write" or
 								# "/dev/nvram: Input/output error" or
 								# "/dev/nvram: Cannot allocate memory"
 
-			ERROR_MSG="$( grep -v ^'nvram_commit(): start' "/tmp/NVRAM_COMMIT_$$" | grep -v ^'nvram_commit(): end'; rm "/tmp/NVRAM_COMMIT_$$" )"
+			error_msg="$( grep -v ^'nvram_commit(): start' "/tmp/NVRAM_COMMIT_$$" | grep -v ^'nvram_commit(): end'; rm "/tmp/NVRAM_COMMIT_$$" )"
 
-			[ -n "$ERROR_MSG" ] && {	# fixme! kill all tasks and retry again till it works!
-				_log it $FUNC daemon crit "error during commit ('$ERROR_MSG'), reason: '$COMMIT_REASON'"
+			[ -n "$error_msg" ] && {	# fixme! kill all tasks and retry again till it works!
+				_log it $func daemon crit "error during commit ('$error_msg'), reason: '$commit_reason'"
 				return 1
 			}
 
-			_log it $FUNC daemon alert "committed all changes - reason: '$COMMIT_REASON'"	# fixme! log changes? (needs /tmp/NVRAM_NO_CHANGE)
+			_log it $func daemon alert "committed all changes - reason: '$commit_reason'"	# fixme! log changes? (needs /tmp/NVRAM_NO_CHANGE)
 			return
 		}
 
-		_log it $FUNC daemon debug "commit - reason: '$COMMIT_REASON'"
+		_log it $func daemon debug "commit - reason: '$commit_reason'"
 		return
 	}
 
-	local VALUE_NEW="$2"
-	local VALUE_OLD="$( _nvram get "$VAR" )"
-	local VAR_CHANGED="(no change)"
-	local RETURN=0				# means, nothing was changed
+	local value_new="$2"
+	local value_old="$( _nvram get "$var" )"
+	local var_changed="(no change)"
+	local return=0				# means, nothing was changed
 
-	[ "$VALUE_OLD" != "$VALUE_NEW" ] && {
-		if [ -z "$VALUE_OLD" ]; then
-			VAR_CHANGED="(new variable)"
-			RETURN=1
+	[ "$value_old" != "$value_new" ] && {
+		if [ -z "$value_old" ]; then
+			var_changed="(new variable)"
+			return=1
 		else
-			[ ${#VALUE_OLD} -gt 30 ] && {
-				VALUE_OLD="$( echo "$VALUE_OLD" | head -n1 | cut -b1-33 ) [...]"
+			[ ${#value_old} -gt 30 ] && {
+				value_old="$( echo "$value_old" | head -n1 | cut -b1-33 ) [...]"
 			}
 
-			VAR_CHANGED="(changed, was: '$VALUE_OLD')"
-			RETURN=1
+			var_changed="(changed, was: '$value_old')"
+			return=1
 		fi
 	}
 
-	[ -n "$VALUE_NEW" ] && {
-		_log it $FUNC daemon debug "'$VAR'='$VALUE_NEW' $VAR_CHANGED"
-		[ -z "$SIMULATE" ] &&  nvram set "$VAR"="$VALUE_NEW"
-		return $RETURN
+	[ -n "$value_new" ] && {
+		_log it $func daemon debug "'$var'='$value_new' $var_changed"
+		[ -z "$simulate" ] &&  nvram set "$var"="$value_new"
+		return $return
 	}
 
-	_log it $FUNC daemon debug "unsetting '$VAR' $VAR_CHANGED"
-	[ -z "$SIMULATE" ] && nvram unset "$VAR"
-	return $RETURN
+	_log it $func daemon debug "unsetting '$var' $var_changed"
+	[ -z "$simulate" ] && nvram unset "$var"
+	return $return
 }

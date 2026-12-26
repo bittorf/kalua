@@ -39,16 +39,16 @@ for DIR in tarball/stable tarball/beta tarball/testing ; do {
 
 symlink()
 {
-	local destinaton="$1"
+	local destination="$1"
 	local file="$BASE/$NETWORK/$2"
 
 	if [ -h "$file" ]; then
 		return 0
 	else
-		if ln -s "$destinaton" "$file"; then
-			log "symlink to '$destinaton'"
-		else
-			log "[ERR] symlink '$destinaton'"
+	if ln -s "$destination" "$file"; then
+		log "symlink to '$destination'"
+	else
+		log "[ERR] symlink '$destination'"
 		fi
 	fi
 }

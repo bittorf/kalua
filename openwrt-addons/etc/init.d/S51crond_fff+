@@ -33,7 +33,7 @@ output_udhcpc_script()
 #!/bin/sh
 # will be sourced from '/lib/netifd/dhcp.script'
 # via udhcpc during loopback-alias-interface
-# and regulary via olsr:nameservice-plugin
+# and regularly via olsr:nameservice-plugin
 
 read -r UP REST </proc/uptime
 [ \${UP%.*} -gt 3600 ] && {
@@ -103,59 +103,60 @@ func_cron_start ()
 
 func_cron_status ()
 {
-	local FUNC="cron_status"
+	local func="cron_status"
 
 	pidof crond >/dev/null || {
-		_log it $FUNC daemon debug "daemon is NOT running"
+		_log it $func daemon debug "daemon is NOT running"
 		return
 	}
 
-	_log it $FUNC daemon debug "daemon is running"
+	_log it $func daemon debug "daemon is running"
 	func_cron_config_write status
 }
 
 func_cron_config_write()
 {
-	local FUNC="cron_config_write"
-	local CRONFILE='/etc/crontabs/root'
-	local CRONDIR="$( dirname "$CRONFILE" )"
-	local LINE
-	local PROFILE="$1"
+	local watch_station
+	local func="cron_config_write"
+	local cronfile='/etc/crontabs/root'
+	local crondir="$( dirname "$cronfile" )"
+	local line
+	local profile="$1"
 
-	[ "$PROFILE" = 'status' ] && {
-		_log it $FUNC daemon debug "status: '$CRONFILE'"
-		cat "$CRONFILE"
+	[ "$profile" = 'status' ] && {
+		_log it $func daemon debug "status: '$cronfile'"
+		cat "$cronfile"
 		return
 	}
 
-	PROFILE='newstyle'
+	profile='newstyle'
 
-	  if [ "$PROFILE" = 'newstyle' ]; then
+	  if [ "$profile" = 'newstyle' ]; then
 		:
-	elif [ "$PROFILE" = 'lazy' ]; then		# unused
+	elif [ "$profile" = 'lazy' ]; then		# unused
 		:
-	elif [ "$PROFILE" = 'nano' ]; then
+	elif [ "$profile" = 'nano' ]; then
 	  	:
-	elif [ "$PROFILE" != 'minimal' -a -z "$LOWMEM" -a -n "$WIFI_DEVS" ] && _system fully_installed; then
-		PROFILE='standard'
+	elif [ "$profile" != 'minimal' -a -z "$LOWMEM" -a -n "$WIFI_DEVS" ] && _system fully_installed; then
+		profile='standard'
 	else
-		PROFILE='minimal'
+		profile='minimal'
 	fi
 
-	mkdir -p "$CRONDIR"
+	mkdir -p "$crondir"
 
-	_log it $FUNC daemon debug "profile = $PROFILE"
+	_log it $func daemon debug "profile = $profile"
 
 
-	if [ "$PROFILE" = "minimal" ]; then
+	if [ "$profile" = "minimal" ]; then
 
-		echo >$CRONFILE "* * * * * /usr/bin/scheduler -S minimal; . /tmp/loader; _scheduler run"
+		echo >$cronfile "* * * * * /usr/bin/scheduler -S minimal; . /tmp/loader; _scheduler run"
 
-	elif [ "$PROFILE" = "lazy" ]; then
+	elif [ "$profile" = "lazy" ]; then
 
-		echo >$CRONFILE "* * * * * /usr/bin/scheduler -S lazy; . /tmp/loader; _scheduler run"
+		echo >$cronfile "* * * * * /usr/bin/scheduler -S lazy; . /tmp/loader; _scheduler run"
 
-	elif [ "$PROFILE" = "newstyle" ]; then
+	elif [ "$profile" = "newstyle" ]; then
 
 		cp "/usr/sbin/cron.minutely" "/tmp/CRON_IS_CAREFUL"
 		[ -e '/tmp/CRON_LOCK' ] && rm -f '/tmp/CRON_LOCK'		# from a crashed session
@@ -444,7 +445,7 @@ func_cron_config_write()
 		fi
 
 		[ -n "$LOWMEM" ] && {
-			_log it $FUNC daemon info "lowram: be even more careful, do not work if load > 0.5"
+			_log it $func daemon info "lowram: be even more careful, do not work if load > 0.5"
 
 			sed -i 's/0.8\*/0.8\*|0.7\*|0.6\*|0.5\*/' "/tmp/CRON_IS_CAREFUL"
 		}
@@ -462,22 +463,22 @@ func_cron_config_write()
 				echo '*/15 * * * * . /tmp/loader && _olsr build_tables || { _olsr build_tables; cron.check_inet_gw_fff; }'
 			elif _rrd needed; then
 				_rrd setup 'keep_database'
-				WATCH_STATION="$( uci -q get system.@monitoring[0].watch_station )"
+				watch_station="$( uci -q get system.@monitoring[0].watch_station )"
 
 				echo "$M 9 * * * /sbin/reboot"
 				echo  '* * * * * /bin/sleep 5 && . /tmp/CRON_IS_CAREFUL'
-				echo  "* * * * * . /tmp/loader && _rrd update '$WATCH_STATION' && . /usr/sbin/cron.taskplanner.default"
+				echo  "* * * * * . /tmp/loader && _rrd update '$watch_station' && . /usr/sbin/cron.taskplanner.default"
 			else
 				echo "$M 9 * * * /sbin/reboot"
 				echo  '* * * * * . /tmp/CRON_IS_CAREFUL'
 				echo  '* * * * * . /tmp/loader && test ! -e /tmp/BOOT && test ! -e /tmp/firmware_burn && . /usr/sbin/cron.taskplanner.default'
 			fi
-		} >"$CRONFILE"
+		} >"$cronfile"
 	fi
 
-	while read -r LINE; do {
-		_log it $FUNC daemon debug "CRONTAB: $LINE"
-	} done <$CRONFILE
+	while read -r line; do {
+		_log it $func daemon debug "CRONTAB: $line"
+	} done <$cronfile
 }
 
 case "$1" in

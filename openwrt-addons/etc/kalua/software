@@ -71,24 +71,24 @@ _software_is_essential()
 
 _software_show_installed ()
 {
-	local LINE
+	local line
 
 	$OPKG status |
 	 sed -ne 's/^Package: \(.*\)/\1/p' |
-	  while read -r LINE; do {
-	  	printf '%s' "$LINE "
+	  while read -r line; do {
+	  	printf '%s' "$line "
 	  } done
 }
 
 _software_show_installed_backwards ()	# OUT1: list
 {
-	local LINE
+	local line
 
 	$OPKG status |
 	 sed -n 's/^Package: \(.*\)/\1/p' |
 	  sed '1!G;h;$!d' |
-	   while read -r LINE; do {
-	   	printf '%s' "$LINE "
+	   while read -r line; do {
+	   	printf '%s' "$line "
 	   } done
 }
 
@@ -102,21 +102,21 @@ _software_repos_list_files ()	# OUT1: list
 
 _software_repos_update ()	# fixme! no update during low flash?
 {
-	local FILE_LAST_FETCH="/tmp/software_last_repository_update"
-	local UNIXTIME_UPDATE=0
-	local UNIXTIME_NOW="$( _system date unixtime )"
+	local file_last_fetch="/tmp/software_last_repository_update"
+	local unixtime_update=0
+	local unixtime_now="$( _system date unixtime )"
 
 	  if [ $( _software repos_list_files | wc -l ) -lt 100 ]; then
-	  	UNIXTIME_UPDATE=0
-	elif [ -e $FILE_LAST_FETCH ]; then
-		UNIXTIME_UPDATE="$( cat $FILE_LAST_FETCH )"
+	  	unixtime_update=0
+	elif [ -e $file_last_fetch ]; then
+		unixtime_update="$( cat $file_last_fetch )"
 	else
-		UNIXTIME_UPDATE=0
+		unixtime_update=0
 	fi
 
-	[ $(( ${UNIXTIME_NOW:-0} - ${UNIXTIME_UPDATE:-0} )) -gt 1800 ] && {
+	[ $(( ${unixtime_now:-0} - ${unixtime_update:-0} )) -gt 1800 ] && {
 		$OPKG update
-		echo $UNIXTIME_NOW >$FILE_LAST_FETCH
+		echo $unixtime_now >$file_last_fetch
 	}
 }
 
@@ -153,10 +153,10 @@ _software_package_remove()
 
 _software_package_is_installed ()
 {
-	local PACKAGE="$1"
-	local OUT="$( $OPKG status "$PACKAGE" | grep -F "Status:" )"
+	local package="$1"
+	local out="$( $OPKG status "$package" | grep -F "Status:" )"
 
-	case "$OUT" in
+	case "$out" in
 		"Status: install ok installed") : ;;
 		"Status: install hold installed") : ;;
 		"Status: install user installed") : ;;
@@ -177,21 +177,21 @@ _software_package_is_not_installed()
 
 _software_packages_install ()
 {
-	local PACKAGE_NAME="$1"
+	local package_name="$1"
 
-	_software package_install		$PACKAGE_NAME	# fixme! better names for package_install <-> packages_install
-	_software package_is_installed		$PACKAGE_NAME || return 1
+	_software package_install		$package_name	# fixme! better names for package_install <-> packages_install
+	_software package_is_installed		$package_name || return 1
 
 	return 0
 }
 
 _software_package_version ()
 {
-	local PACKAGE_NAME="$1"
-	local VERSION="$( $OPKG status "$PACKAGE_NAME" | sed -n 's/^Version: \(.*\)/\1/p' | tail -n1 )"
+	local package_name="$1"
+	local version="$( $OPKG status "$package_name" | sed -n 's/^Version: \(.*\)/\1/p' | tail -n1 )"
 
-	[ -n "$VERSION" ] && {
-		echo $VERSION
+	[ -n "$version" ] && {
+		echo $version
 		return
 	}
 
@@ -200,23 +200,23 @@ _software_package_version ()
 
 _software_package_newer_version ()	# compare the values and return the newer one
 {
-	local VERSION_A="$1"
-	local VERSION_B="$2"
+	local version_a="$1"
+	local version_b="$2"
 
-	  if [ "$( _software version_normalize $VERSION_A )" -gt "$( _software version_normalize $VERSION_B )" ]; then
+	  if [ "$( _software version_normalize $version_a )" -gt "$( _software version_normalize $version_b )" ]; then
 
-		printf '%s' "$VERSION_A"
+		printf '%s' "$version_a"
 
-	elif [ "$( _software version_normalize $VERSION_B )" -gt "$( _software version_normalize $VERSION_A )" ]; then
+	elif [ "$( _software version_normalize $version_b )" -gt "$( _software version_normalize $version_a )" ]; then
 
-		printf '%s' "$VERSION_B"
+		printf '%s' "$version_b"
 	fi
 }
 
 _software_version_normalize ()
 {
-	local VERSION="$1"
-	local X Y Z N
+	local version="$1"
+	local x y z n
 
 	# bash can't calculate with floats, so we normalize to 100.000.000, e.g.:
 	#
@@ -226,39 +226,39 @@ _software_version_normalize ()
 	# v  4.222     -> 004222000 (1 dot)
 	# v  5         ->   5000000 (0 dots)
 
-	local DOTS="$( printf '%s' "$VERSION" | sed 's/[^\.]//g' )"
+	local dots="$( printf '%s' "$version" | sed 's/[^\.]//g' )"
 
-	case ${#DOTS} in
+	case ${#dots} in
 		0)
-			X="$VERSION"
+			x="$version"
 		;;
 		1)
-			X=${VERSION%[.]*}
-			Y=${VERSION#*.}
+			x=${version%[.]*}
+			y=${version#*.}
 		;;
 		2)
-			N=${VERSION%[.]*}
-			X=${N%[.]*}
+			n=${version%[.]*}
+			x=${n%[.]*}
 
-			N=${VERSION#*.}
-			Y=${N%[.]*}
-			Z=${N#*.}
+			n=${version#*.}
+			y=${n%[.]*}
+			z=${n#*.}
 		;;
 	esac
 
-	for N in "$X" "$Y" "$Z"; do {
-		case ${#N} in
+	for n in "$x" "$y" "$z"; do {
+		case ${#n} in
 			0)
 				printf '%s' "000"
 			;;
 			1)
-				printf '%s' "00$N"
+				printf '%s' "00$n"
 			;;
 			2)
-				printf '%s' "0$N"
+				printf '%s' "0$n"
 			;;
 			*)
-				printf '%s' "${N:=000}"
+				printf '%s' "${n:=000}"
 			;;
 		esac
 	} done
@@ -266,31 +266,31 @@ _software_version_normalize ()
 
 _software_package_is_installed_lowlevel ()	# OUT1: 0 = not_installed , 1 = installed , 2 = not in repo
 {
-	local PACKAGE="$1"
-	local FUNC="software_package_is_installed_lowlevel"
+	local package="$1"
+	local func="software_package_is_installed_lowlevel"
 
-	_software package_is_installed "$PACKAGE" && {
+	_software package_is_installed "$package" && {
 		printf '1'
-		_log it $FUNC daemon info "'$PACKAGE' installed ok"
+		_log it $func daemon info "'$package' installed ok"
 		return 0
 	}
 
-	$OPKG list | grep -q ^"$PACKAGE " && {
+	$OPKG list | grep -q ^"$package " && {
 		printf '0'
-		_log it $FUNC daemon info "'$PACKAGE' not installed, but listed in repo"
+		_log it $func daemon info "'$package' not installed, but listed in repo"
 		return 0
 	}
 
 	printf '2'
-	_log it $FUNC daemon info "'$PACKAGE' not in repository this time"
+	_log it $func daemon info "'$package' not in repository this time"
 }
 
 _software_package_install()
 {
 	local funcname='software_package_install'
-	local PACKAGE="$1"
-	local KEYWORD="$2"	# noautorepoupdate
-	local SLEEP=120
+	local package="$1"
+	local keyword="$2"	# noautorepoupdate
+	local sleep=120
 
 	bool_true 'system.@system[0].noswinstall' && {
 		_log it $funcname daemon info "[OK] forbidden by user - see 'system.@system[0].noswinstall'"
@@ -301,53 +301,53 @@ _software_package_install()
 	loop init; while loop max 100; do {
 		_watch counter "/tmp/$funcname" increment 1 max 100 || return 0
 		_net inet_seems_stable && break
-		_log it $funcname daemon debug "no default-route found, waiting $SLEEP seconds"
-		sleep $SLEEP
+		_log it $funcname daemon debug "no default-route found, waiting $sleep seconds"
+		sleep $sleep
 	} done
 
-	_log it $funcname daemon info "installing '$PACKAGE' (free space: $( _system flash_free ) Kilobyte)"
-	[ -z "$KEYWORD" ] && _software repos_update
+	_log it $funcname daemon info "installing '$package' (free space: $( _system flash_free ) Kilobyte)"
+	[ -z "$keyword" ] && _software repos_update
 
 	if [ -e '/bin/opkg' ]; then
 		do_install()
 		{
-			$OPKG remove $PACKAGE
-			$OPKG install $PACKAGE
+			$OPKG remove $package
+			$OPKG install $package
 		}
 	else
 		do_install()
 		{
 			if $OPKG 2>/dev/null | grep -q 'force-defaults'; then
 				# no idea when this was removed
-				$OPKG --force-defaults install $PACKAGE
+				$OPKG --force-defaults install $package
 			else
-				$OPKG --force-maintainer install $PACKAGE
+				$OPKG --force-maintainer install $package
 			fi
 		}
 	fi
 
 	if do_install ; then
-		_log it $funcname daemon info "'$PACKAGE' install seems fine (free space: $( _system flash_free ) Kilobyte)"
+		_log it $funcname daemon info "'$package' install seems fine (free space: $( _system flash_free ) Kilobyte)"
 
-		case "$PACKAGE" in			# FIXME! move these into hook()
+		case "$package" in			# FIXME! move these into hook()
 			loginutils)
-				[ "$( _software package_is_installed_lowlevel $PACKAGE )" = "1" ] && {
+				[ "$( _software package_is_installed_lowlevel $package )" = "1" ] && {
 					rm -f /sbin/halt
 					ln -s /rom/sbin/reboot /sbin/reboot
 				}
 			;;
 			freifunk-pppoecd-de)
-				[ "$( _software package_is_installed_lowlevel $PACKAGE )" = "1" ] && {
-					_system reboot_safe "$PACKAGE was installed"	# fixme! maybe just 'ifup wan' ?
+				[ "$( _software package_is_installed_lowlevel $package )" = "1" ] && {
+					_system reboot_safe "$package was installed"	# fixme! maybe just 'ifup wan' ?
 				}
 			;;
 			kmod-ide)
-				[ "$( _software package_is_installed_lowlevel $PACKAGE )" = "1" ] && {
-					_system reboot_safe "$PACKAGE was installed"	# fixme! maybe just reload modules?
+				[ "$( _software package_is_installed_lowlevel $package )" = "1" ] && {
+					_system reboot_safe "$package was installed"	# fixme! maybe just reload modules?
 				}
 			;;
 			dropbear)
-				[ "$( _software package_is_installed_lowlevel $PACKAGE )" = "1" ] && {
+				[ "$( _software package_is_installed_lowlevel $package )" = "1" ] && {
 					_ssh start
 					pidof dropbear >/dev/null && {
 						pidof telnetd >/dev/null && {
@@ -365,7 +365,7 @@ _software_package_install()
 
 		return 0
 	else
-		_log it $funcname daemon info "'$PACKAGE' install failed (free space: $( _system flash_free ) Kilobyte)"
+		_log it $funcname daemon info "'$package' install failed (free space: $( _system flash_free ) Kilobyte)"
 		return 1
 
 		# fixme! do cleanup, e.g. remove '/tmp/mydesign_0.2_29132.ipk'

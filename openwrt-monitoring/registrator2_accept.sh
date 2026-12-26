@@ -7,7 +7,7 @@
 # OK - we send nothing, which outputs a humanreadable table/stats
 # ...move nodenumber to another router with other passphrase
 
-mac=;hash=;node=;remote=
+MAC=;HASH=;NODE=;REMOTE=
 QUERY="$1"
 # /usr/bin/logger -t registrator2 -p daemon.info "$QUERY"
 
@@ -69,12 +69,12 @@ heartbeat_acceptable()
 if [ -n "$QUERY" ]; then
 	eval $QUERY
 
-	if [ -z "${mac}${hash}${node}" ]; then
+	if [ -z "${MAC}${HASH}${NODE}" ]; then
 		OUTPUT="OK - output stats"
 	else
-		if mac_is_wellformed "$mac"; then
-			if secret_is_known "$hash"; then
-				if node_is_known "$node"; then
+		if mac_is_wellformed "$MAC"; then
+			if secret_is_known "$HASH"; then
+				if node_is_known "$NODE"; then
 					if heartbeat_acceptable "$@"; then
 						OUTPUT="OK - heartbeat accepted"
 					else
@@ -94,6 +94,6 @@ else
 	OUTPUT="ERROR - called from commandline"
 fi
 
-echo "$OUTPUT - IP: '$remote'"
+echo "$OUTPUT - IP: '$REMOTE'"
 
 exit 0

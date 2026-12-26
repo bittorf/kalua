@@ -517,6 +517,7 @@ _net_roaming_report_new()
 
 _net_track_ap()		# helper/debug for a roaming laptop -> move to _wifi()?
 {
+	local bandroam hostname
 	local dev="${1:-$WIFIDEV}"
 	local gateway_ip url apmac last unixtime_connstart elapsed diff connection_duration channel channel_last
 	rm -f "/tmp/MAC_"* "$TMPDIR/MAC2HOSTNAME_"* 2>/dev/null
@@ -1368,7 +1369,7 @@ _net_mac2vendor()
 	local option="$2"				# e.g. 'short'
 	local url="http://$MONITORING_SERVERIP/oui"	# see /api.txt
 
-	# OUI = O.rganizationally U.nique I.dentifier
+	# OUI = Organizationally Unique Identifier
 
 	if   [ ${#oui} -eq 6 -o ${#oui} -eq 12 ]; then
 		:
@@ -2080,7 +2081,7 @@ _net_local_inet_offer()			# SENSE: check if default-route is local
 	local option="$1"		# update_cache|cached|<testline> e.g. 'default via 192.168.1.1 dev vlan1'
 
 	local cachefile="/tmp/$funcname-cache"
-	local MODE='false'		# RC: true = inetoffer, false = no inetoffer
+	local mode='false'		# RC: true = inetoffer, false = no inetoffer
 	local PHYDEV=0 METRIC=0 D=0 N=0 wan_proto cache
 
 	case "$option" in
@@ -2114,11 +2115,11 @@ _net_local_inet_offer()			# SENSE: check if default-route is local
 	}
 
 	[ -e "$TMPDIR/NETPARAM" ] || {
-		local WAN_GATEWAY="$( uci get network.wan.gateway )"
-		[ -n "$WAN_GATEWAY" ] && {
-			if [ "$WAN_GATEWAY" = "0.0.0.0" ]; then
+		local wan_gateway="$( uci get network.wan.gateway )"
+		[ -n "$wan_gateway" ] && {
+			if [ "$wan_gateway" = "0.0.0.0" ]; then
 				_nvram set wan_gateway
-				_nvram set commit "config-mistake, unsetting wan-gateway which was '$WAN_GATEWAY'"
+				_nvram set commit "config-mistake, unsetting wan-gateway which was '$wan_gateway'"
 			else
 				[ "$wan_proto" = "pppoe" ] && {
 					_log it $funcname daemon info "early_boot_estimation: pppoe"
@@ -2151,16 +2152,16 @@ _net_local_inet_offer()			# SENSE: check if default-route is local
 		[ -z "$option" ] && return 1	# needed for debugging
 	}
 
-	local LAN_GATEWAY="$( uci -q get network.lan.gateway )"		# IP or 'true'
-	[ -n "$LAN_GATEWAY" ] && {
-		if [ "$LAN_GATEWAY" = 'true' ]; then
+	local lan_gateway="$( uci -q get network.lan.gateway )"		# IP or 'true'
+	[ -n "$lan_gateway" ] && {
+		if [ "$lan_gateway" = 'true' ]; then
 			_log it $funcname daemon info "lan-gateway enforced / true"
 			echo 'lan'
 			return 0
 		else
-			[ -z "$( ip route list exact '0.0.0.0/0' via $LAN_GATEWAY )" ] && {
-				[ "$LAN_GATEWAY" = '0.0.0.0' ] || {
-					_log it $funcname daemon info "alien_gateway '$LAN_GATEWAY': lan"
+			[ -z "$( ip route list exact '0.0.0.0/0' via $lan_gateway )" ] && {
+				[ "$lan_gateway" = '0.0.0.0' ] || {
+					_log it $funcname daemon info "alien_gateway '$lan_gateway': lan"
 					echo 'lan'
 					return 0
 				}
@@ -2203,40 +2204,40 @@ _net_local_inet_offer()			# SENSE: check if default-route is local
 		_log it $funcname daemon debug "PHYDEV: '$PHYDEV' METRIC: '$METRIC' N: '$N' D: '$D'"
 
 		if [ -z "${PHYDEV}${METRIC}${N}" ]; then	# ip route list exact 0.0.0.0/0 -> "default via eth0" or similar
-			[ "$LAN_GATEWAY" = '0.0.0.0' -o "$D" = 'br-mastergate' ] && {
+			[ "$lan_gateway" = '0.0.0.0' -o "$D" = 'br-mastergate' ] && {
 				# FIXME! move to early-boot-estimation
 				_nvram set lan_gateway
-				_nvram set commit "config-mistake, unsetting lan-gateway which was '$LAN_GATEWAY'"
+				_nvram set commit "config-mistake, unsetting lan-gateway which was '$lan_gateway'"
 
 				_log it $funcname daemon alert "removing default via $D"
 				ip route delete default via $D
 			}
 		else
 			if   [ "$PHYDEV" = "$WANDEV" ]; then
-				MODE="wan"
+				mode="wan"
 			elif [ "$PHYDEV" = "$LANDEV" ]; then
-				MODE="lan"
+				mode="lan"
 			elif [ "$PHYDEV" = "$WIFIDEV" ]; then
-				MODE="wifi"
+				mode="wifi"
 			elif [ "$PHYDEV" = "br-mybridge" ]; then
-				MODE="false"	# batman
+				mode="false"	# batman
 			elif [ "$PHYDEV" = 'wwan0' ]; then
-				MODE='wwan'
+				mode='wwan'
 			else
-				MODE="pppoe"	# && WANDEV=ppp0          # FIXME! this is not exact!
+				mode="pppoe"	# && WANDEV=ppp0          # FIXME! this is not exact!
 			fi
 
 			[ "$PHYDEV" = "link" ] && {
 				if   echo "$D" | grep -q "^tun[0-9]*" ; then
-					MODE='tun'
+					mode='tun'
 				elif echo "$D" | grep -q "^tap[0-9]*" ; then
-					MODE='tap'
+					mode='tap'
 				else
-					MODE="$D"				# e.g. tun0 / vpnc
+					mode="$D"				# e.g. tun0 / vpnc
 				fi
 			}
 
-			_log it $funcname daemon info "found local default-gateway over device '$PHYDEV' = '$MODE'"
+			_log it $funcname daemon info "found local default-gateway over device '$PHYDEV' = '$mode'"
 		fi
 	else
 		if [ $N -eq 0 ]; then
@@ -2246,15 +2247,15 @@ _net_local_inet_offer()			# SENSE: check if default-route is local
 		fi
 	fi
 
-	echo "$MODE"
+	echo "$mode"
 
-	[ "$MODE" = "false" ] && return 1	
+	[ "$mode" = "false" ] && return 1	
 	return 0
 }
 
 _net_inet_seems_stable()					# FIXME! also check path to gateway (add wireless costs/hops)
-{								# FIXME! apply these checks regulary
-	local FILE="/tmp/GATEWAY_CHECK_RECENT_COSTINT_ONLY"	# FIXME! test dns also?
+{								# FIXME! apply these checks regularly
+	local file="/tmp/GATEWAY_CHECK_RECENT_COSTINT_ONLY"	# FIXME! test dns also?
 	local funcname='net_inet_seems_stable'			# FIXME! use dnsfaker if unstable/unfake if stable
 	local max_cost="$( uci -q get system.@monitoring[0].maxcost )"
 	local file_broken="/tmp/$funcname"
@@ -2271,7 +2272,7 @@ _net_inet_seems_stable()					# FIXME! also check path to gateway (add wireless c
 	if pidof bat_events >/dev/null; then
 		routing_proto='batman'
 		[ $( _system uptime sec ) -gt 600 ] || proto_uptime_ok="false"
-		FILE=
+		file=
 	else
 		routing_proto='olsr'
 
@@ -2373,8 +2374,8 @@ _net_inet_seems_stable()					# FIXME! also check path to gateway (add wireless c
 		fi
 	}
 
-	[ -e "$FILE" -a "$proto_uptime_ok" = 'true' ] && {
-		read -r cost_integer <"$FILE"
+	[ -e "$file" -a "$proto_uptime_ok" = 'true' ] && {
+		read -r cost_integer <"$file"
 
 		test "$cost_integer" -gt $max_cost 2>/dev/null && {
 			_log it $funcname daemon alert "unstable inet1, cost_int: '$cost_integer' > $max_cost"
@@ -2400,27 +2401,27 @@ _net_mac2ip()		# SENSE: get client-IP from different sources
 
 	_sanitizer include
 
-	local MAC="$( _sanitizer run "${mac:-unset_mac}" lowercase )"
-	local IP=
+	local mac_norm="$( _sanitizer run "${mac:-unset_mac}" lowercase )"
+	local ip_result=
 	local hostname=
-	local COUNT=
+	local count=
 
 	try_0()
 	{
-		case "$MAC" in
+		case "$mac_norm" in
 			02:00:ca:*|02:00:de:*)
 				# we use selfdefined mac's on some batman-nodes, e.g.
 				# 02:00:ca:b1:01:11 = node 111 (last 4 digits)
 				# 02:00:ca:fe:02:22 = node 222
 				# 02:00:ca:ff:00:33 = node  33
 				# 02:00:de:ad:01:34 = node 134
-				MAC="$( echo "$MAC" | cut -d':' -f5 )$( echo "$MAC" | cut -d':' -f6 )"
+				mac_norm="$( echo "$mac_norm" | cut -d':' -f5 )$( echo "$mac_norm" | cut -d':' -f6 )"
 
-				MAC="${MAC#0}"          # e.g. 0002 -> 2
-				MAC="${MAC#0}"
-				MAC="${MAC#0}"
+				mac_norm="${mac_norm#0}"          # e.g. 0002 -> 2
+				mac_norm="${mac_norm#0}"
+				mac_norm="${mac_norm#0}"
 
-				IP="192.168.$MAC.1"
+				ip_result="192.168.$mac_norm.1"
 			;;
 		esac
 	}
@@ -2428,11 +2429,11 @@ _net_mac2ip()		# SENSE: get client-IP from different sources
 			# TODO: let entries 'time out' and 'renew'
 	try_1()		# is filled during _netfiler_user_add() (macs are lowercase)
 	{
-		if [ -e "/tmp/MAC2IP_$MAC" ]; then
-			read -r IP <"/tmp/MAC2IP_$MAC"
+		if [ -e "/tmp/MAC2IP_$mac_norm" ]; then
+			read -r ip_result <"/tmp/MAC2IP_$mac_norm"
 		else
-			[ -e "/tmp/NETFILTER/MAC2IP/$MAC" ] && {
-				read -r IP <"/tmp/NETFILTER/MAC2IP/$MAC"
+			[ -e "/tmp/NETFILTER/MAC2IP/$mac_norm" ] && {
+				read -r ip_result <"/tmp/NETFILTER/MAC2IP/$mac_norm"
 			}
 		fi
 	}
@@ -2458,8 +2459,8 @@ _net_mac2ip()		# SENSE: get client-IP from different sources
 			flags="$3"
 			mac="$( _sanitizer run "$4" lowercase )"
 
-			[ "$MAC" = "$mac" -a "$flags" != '0x0' ] && {
-				IP="$ip"
+			[ "$mac_norm" = "$mac" -a "$flags" != '0x0' ] && {
+				ip_result="$ip"
 				return
 			}
 		} done <'/proc/net/arp'
@@ -2470,36 +2471,36 @@ _net_mac2ip()		# SENSE: get client-IP from different sources
 		local leasefile="$( _net dhcp_lease_filename )"
 
 		[ -e "$leasefile" ] && {
-			IP="$( sed -e "/$MAC/!d" -ne 's/^.* ..:..:..:..:..:.. \([0-9]*\.[0-9]*\.[0-9]*\.[0-9]*\) .*/\1/p' "$leasefile" )"
+			ip_result="$( sed -e "/$mac_norm/!d" -ne 's/^.* ..:..:..:..:..:.. \([0-9]*\.[0-9]*\.[0-9]*\.[0-9]*\) .*/\1/p' "$leasefile" )"
 		}
 	}
 
 	try_4()		# /etc/ethers -> /etc/local.hosts (macs are lowercase)
 	{
-		hostname="$( sed -n "s/^$MAC \(.*\)/\1/p" /etc/ethers 2>/dev/null )"
-		[ -n "$hostname" ] && IP="$( sed -n "/$hostname/s/^\([0-9\.]*\) ${hostname}.*/\1/p" /etc/local.hosts )"
+		hostname="$( sed -n "s/^$mac_norm \(.*\)/\1/p" /etc/ethers 2>/dev/null )"
+		[ -n "$hostname" ] && ip_result="$( sed -n "/$hostname/s/^\([0-9\.]*\) ${hostname}.*/\1/p" /etc/local.hosts )"
 	}
 
-	for COUNT in 0 1 2 3 4 ; do {
-		try_${COUNT}
+	for count in 0 1 2 3 4 ; do {
+		try_${count}
 
-		[ -n "$IP" ] && {
-			echo "$MAC" >/tmp/IP2MAC_$IP
-			echo "$IP"
+		[ -n "$ip_result" ] && {
+			echo "$mac_norm" >/tmp/IP2MAC_$ip_result
+			echo "$ip_result"
 			return 0
 		}
 	} done
 
-	_log it $funcname daemon info "could not get ip for mac $MAC"
+	_log it $funcname daemon info "could not get ip for mac $mac_norm"
 	return 1
 }
 
 _net_mac2hostname ()
 {
-	local MAC="$1"
+	local mac="$1"
 
-	local NAME="$( grep -i $MAC /etc/ethers | sed -n 's/^..:..:..:..:..:.. \(.*\)-.*-.*\..*$/\1/p' )"	# cutting off e.g. "-lan1-n364.domain"
-	echo ${NAME:=anonym}
+	local name="$( grep -i $mac /etc/ethers | sed -n 's/^..:..:..:..:..:.. \(.*\)-.*-.*\..*$/\1/p' )"	# cutting off e.g. "-lan1-n364.domain"
+	echo ${name:=anonym}
 }
 
 _net_mac2dev()
@@ -2538,88 +2539,88 @@ _net_mac2dev()
 
 _net_mac2media()
 {
-	local MAC="$1"				# ARG1: (string) mac-address
-	local SHORT="$2"			# ARG2: (string) keyword "short" (optional)
-	local OUT=0				# OUT1: (string) wifi,wire OR ~,-
-	local DEV="$( _net mac2dev "$MAC" )"
+	local mac="$1"				# ARG1: (string) mac-address
+	local short="$2"			# ARG2: (string) keyword "short" (optional)
+	local out=0				# OUT1: (string) wifi,wire OR ~,-
+	local dev="$( _net mac2dev "$mac" )"
 
-	  if [ "$DEV" = "$WIFIDEV" ]; then
-	  	OUT=wifi
-	elif uci get system.@ethers[0].wifi | grep -qi $MAC ; then
-		OUT=wifi
-	elif grep -sq ^"$( _sanitizer run "$( _net mac2ip $MAC )" escape_dots );" /tmp/CLIENTS_WIFI ; then
-		OUT=wifi
+	  if [ "$dev" = "$WIFIDEV" ]; then
+	  	out=wifi
+	elif uci get system.@ethers[0].wifi | grep -qi $mac ; then
+		out=wifi
+	elif grep -sq ^"$( _sanitizer run "$( _net mac2ip $mac )" escape_dots );" /tmp/CLIENTS_WIFI ; then
+		out=wifi
 	else
-		OUT=wire		# fixme! this can also be guessed!
+		out=wire		# fixme! this can also be guessed!
 	fi
 
-	[ -n "$SHORT" ] && OUT="$( _net devtype2symbol $DEV )"
+	[ -n "$short" ] && out="$( _net devtype2symbol $dev )"
 
-	printf '%s' "$OUT"
+	printf '%s' "$out"
 }
 
 _net_arp_permanent()
 {
 	return 0	# FIXME! we see issues on multiradio devices
 
-	local FUNC="net_arp_permanent"
-        local IP="$1"
-        local MAC="$( _sanitizer run "$2" lowercase )"
-        local FORCE="$3"				# or <dev>
+	local func="net_arp_permanent"
+        local ip="$1"
+        local mac="$( _sanitizer run "$2" lowercase )"
+        local force="$3"				# or <dev>
 	local nudmode="${4:-permanent}"			# or 'reachable'
-	local MODE LINE DEV dev_keyword=''
+	local mode line dev dev_keyword=''
 
-	case "$IP" in
+	case "$ip" in
 		'100.'*)
 			return 0	# ugly: do not for roaming
 		;;
 	esac
 
-        _log it $FUNC daemon info "IP: '$IP' MAC: '$MAC' FORCE: '$FORCE' nudmode: '$nudmode'"
+        _log it $func daemon info "IP: '$ip' MAC: '$mac' FORCE: '$force' nudmode: '$nudmode'"
 
 	# see dhcp-script
-	[ "$MAC" = '00:00:00:00:00:00' ] && return 1
+	[ "$mac" = '00:00:00:00:00:00' ] && return 1
 
-	if _net dev_is_valid "$FORCE"; then
-		DEV="$FORCE"
-		dev_keyword="$DEV (user input)"
+	if _net dev_is_valid "$force"; then
+		dev="$force"
+		dev_keyword="$dev (user input)"
 	else
-		DEV="$( _net mac2dev "$MAC" )"		# fixme! probe up to 3 times?
+		dev="$( _net mac2dev "$mac" )"		# fixme! probe up to 3 times?
 	fi
 
-	LINE="$( ip neigh show to "$IP" dev "$DEV" 2>/dev/null )"
-	echo "$LINE" | grep -Fi -q " $nudmode" && {
-		_log it $FUNC daemon debug "[OK] already nud '$nudmode' on dev '$DEV'"
+	line="$( ip neigh show to "$ip" dev "$dev" 2>/dev/null )"
+	echo "$line" | grep -Fi -q " $nudmode" && {
+		_log it $func daemon debug "[OK] already nud '$nudmode' on dev '$dev'"
 		return 0
 	}
 
-	if [ -n "$LINE" ]; then
-		MODE='change'
+	if [ -n "$line" ]; then
+		mode='change'
 	else
-		MODE='add'
+		mode='add'
 	fi
 
- 	if [ -z "$DEV" ]; then
-		_log it $FUNC daemon info "not in neigh-list, probing"
+ 	if [ -z "$dev" ]; then
+		_log it $func daemon info "not in neigh-list, probing"
 
- 		  if [ "$FORCE" = 'wifi' ]; then
+ 		  if [ "$force" = 'wifi' ]; then
 			dev_keyword="wifi (forced)"
-			DEV="$WIFIDEV"
- 		elif [ "$( _net mac2media $MAC )" = 'wire' ]; then		# why a 2nd try? -> checked: is needed sometimes
+			dev="$WIFIDEV"
+ 		elif [ "$( _net mac2media $mac )" = 'wire' ]; then		# why a 2nd try? -> checked: is needed sometimes
 			dev_keyword="wire (detected at 2nd try)"
-			DEV="$LANDEV"
+			dev="$LANDEV"
  		else
 			dev_keyword="wifi (defaulting)"
-			DEV="$WIFIDEV"
+			dev="$WIFIDEV"
  		fi
  	else
-		[ -z "$dev_keyword" ] && dev_keyword="$DEV (autodetected)"
+		[ -z "$dev_keyword" ] && dev_keyword="$dev (autodetected)"
  	fi
 
-	_log it $FUNC daemon info "detected physical-device ${dev_keyword:-unknown}: ip neigh $MODE $IP dev $DEV lladdr $MAC nud $nudmode"
-	ip neigh $MODE $IP dev $DEV lladdr $MAC nud "$nudmode" 2>/dev/null || return $?
+	_log it $func daemon info "detected physical-device ${dev_keyword:-unknown}: ip neigh $mode $ip dev $dev lladdr $mac nud $nudmode"
+	ip neigh $mode $ip dev $dev lladdr $mac nud "$nudmode" 2>/dev/null || return $?
 
-	[ -e "$TMPDIR/OLSR/fixed_arp_$IP" ] && rm "$TMPDIR/OLSR/fixed_arp_$IP"
+	[ -e "$TMPDIR/OLSR/fixed_arp_$ip" ] && rm "$TMPDIR/OLSR/fixed_arp_$ip"
 	return 0
 }
 

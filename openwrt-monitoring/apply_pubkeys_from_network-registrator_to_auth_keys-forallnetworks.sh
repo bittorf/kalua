@@ -13,8 +13,8 @@ case "$1" in
 	start)
 		APPLY="/var/www/scripts/apply_pubkeys_from_network-registrator_to_auth_keys.sh"
 
-		for network in $( list_networks ); do {
-			$APPLY $network
+		for NETWORK in $( list_networks ); do {
+			$APPLY $NETWORK
 		} done
 
 		$APPLY join_all

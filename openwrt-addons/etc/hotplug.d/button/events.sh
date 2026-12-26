@@ -30,6 +30,7 @@ case "${BUTTON}-${ACTION}" in
 		# PE-5819-919 auvisio ext. USB-Soundkarte "Virtual 7.1" = 0d8c:000c = C-Media Electronics, Inc. Audio Adapter
 		next_radio()
 		{
+			local cleanup download dspdev madplay
 			route -n | grep -q ^'0\.0\.0\.0' || return 0
 
 			local file='/tmp/audioplayer.sh'
@@ -47,7 +48,7 @@ case "${BUTTON}-${ACTION}" in
 			fi
 
 			# file generated during cron-startup
-			read -r DSPDEV <'/tmp/audioplayer.dev' || logger -s -- "$0: audioplayer: DSP-dev"
+			read -r dspdev <'/tmp/audioplayer.dev' || logger -s -- "$0: audioplayer: DSP-dev"
 
 			case "$i" in
 				2) url='soma.fm space-station http://sfstream1.somafm.com:2020' ;;
@@ -78,18 +79,18 @@ case "${BUTTON}-${ACTION}" in
 
 			logger -s -- "$0: audiplayer: i: $i - url: $url"
 			echo  >"$file" "# $i"
-			DOWNLOAD="wget --user-agent 'AUDIOPLAYER' -qO - '$url'"
+			download="wget --user-agent 'AUDIOPLAYER' -qO - '$url'"
 			BUFFER="$( buffer_useable && echo 'stdbuf --input=1024KB --output=0 ' )"
-			MADPLAY="madplay --output=$DSPDEV --quiet -"
+			madplay="madplay --output=$dspdev --quiet -"
 			# rmmod because of https://dev.openwrt.org/ticket/13392
 			# TODO: needed yet?
-			CLEANUP="rmmod snd_usb_audio && modprobe snd_usb_audio"
+			cleanup="rmmod snd_usb_audio && modprobe snd_usb_audio"
 
 			# our $file is sourced from cron.minutely
 			if command -v 'mpg123' >/dev/null; then
 				echo >>"$file" "pidof mpg123 >/dev/null || ( mpg123 -b 1024 -m -c -y -k 100 -q '$url' ) &"
 			else
-				echo >>"$file" "pidof madplay >/dev/null || ( $DOWNLOAD | $BUFFER $MADPLAY; $CLEANUP; ) &"
+				echo >>"$file" "pidof madplay >/dev/null || ( $download | $BUFFER $madplay; $cleanup; ) &"
 			fi
 
 			chmod +x "$file"

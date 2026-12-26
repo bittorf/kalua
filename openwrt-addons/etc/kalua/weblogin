@@ -97,39 +97,40 @@ _weblogin_splashscript()
 
 _weblogin_htmlout_loginpage()				# needs: images/logo.gif|logo2.gif              + images/flag_de|en|fr.gif
 {							#        images/button_login_de.gif		+ images/bgcolor.txt
+	local form_mobile_number
 	_http header_mimetype_output 'text/html'	#        /favicon.ico
 	_i18n include
 
 	local funcname='weblogin_htmlout_loginpage'
 	local LANG="$( _i18n lang $1 )"
-	local SHOW_RULES="$2"				# FIXME! can be 'inet_broken'
-	local SHOW_PASSWORD_WRONG="$3"
-	local SHOW_ACCEPT_RULES="$4"
-	local LINK_BASE="$5"				# e.g. http://$WIFIADR
-	local INJECT_TITLE="$6"
-	local MOBILE_MODE="$7"				# show field for mobile-number instead of username/password
+	local show_rules="$2"				# FIXME! can be 'inet_broken'
+	local show_password_wrong="$3"
+	local show_accept_rules="$4"
+	local link_base="$5"				# e.g. http://$WIFIADR
+	local inject_title="$6"
+	local mobile_mode="$7"				# show field for mobile-number instead of username/password
 
 	case "$( uci -q get system.@weblogin[0].auth )" in
-		password2mobile) MOBILE_MODE='mobile_mode' ;;
+		password2mobile) mobile_mode='mobile_mode' ;;
 	esac
 
-	local LANG_DIRECTION='ltr'			# fixme! left2right or right2left?
-	local CODEPAGE='ISO-8859-15'			# fixme! lang <-> charset/codepage?
-	local BGCOLOR LINK SLOGAN MYLANG MYLANGLIST NEXT_LANG_SUBSET_START
+	local lang_direction='ltr'			# fixme! left2right or right2left?
+	local codepage='ISO-8859-15'			# fixme! lang <-> charset/codepage?
+	local bgcolor link slogan mylang mylanglist next_lang_subset_start
 	local font_start font_end font_face font_color submit_button_html
-	local AMP='&amp;'
-	local TABINDEX=6	# is hardcoded on most points
-	local SEP=':'		# was "&middot;" but lynx cannot display this 8-) and the ' looks weird, maybe use "|"?
-	local LOCATION_NAME="$( _weblogin metadata_locationname "$LANG" )"
+	local amp='&amp;'
+	local tabindex=6	# is hardcoded on most points
+	local sep=':'		# was "&middot;" but lynx cannot display this 8-) and the ' looks weird, maybe use "|"?
+	local location_name="$( _weblogin metadata_locationname "$LANG" )"
 
 	if [ -e '/www/images/button_login_de.gif' ]; then
-		submit_button_html="<INPUT TYPE='image' TABINDEX='3' SRC='${LINK_BASE}/images/button_login_de.gif' ALT='&rarr;Login'>"
+		submit_button_html="<INPUT TYPE='image' TABINDEX='3' SRC='${link_base}/images/button_login_de.gif' ALT='&rarr;Login'>"
 	else
 		submit_button_html="<INPUT TYPE='submit' TABINDEX='3' name='loginbutton' value='Login'"
 	fi
 
 	# FIXME! we need an better meta-description, e.g. Schriftzug | Bett auf Wolken ...
-	local LOGO_DESCRIPTION="$( _i18n get "$LANG" site_logo ) ('$LOCATION_NAME'/$ANYADR)"
+	local logo_description="$( _i18n get "$LANG" site_logo ) ('$location_name'/$ANYADR)"
 
 	[ -e '/www/images/font_face.txt' ] && {
 		read -r font_face <'/www/images/font_face.txt'
@@ -143,64 +144,64 @@ _weblogin_htmlout_loginpage()				# needs: images/logo.gif|logo2.gif             
 	}
 
 	case "$LANG" in
-		 da|ru|ja) NEXT_LANG_SUBSET_START="de" ; MYLANGLIST="da ru ja" ;;	# fixme! abstraction needed?
-			*) NEXT_LANG_SUBSET_START="da" ; MYLANGLIST="de en fr" ;;	# fixme! distinguish forward/backward
+		 da|ru|ja) next_lang_subset_start="de" ; mylanglist="da ru ja" ;;	# fixme! abstraction needed?
+			*) next_lang_subset_start="da" ; mylanglist="de en fr" ;;	# fixme! distinguish forward/backward
 	esac
 
-	local LANG_CACHE_FILE="/tmp/weblogin_langcache_${LANG_DIRECTION}_${MYLANGLIST}_${INJECT_TITLE}"
+	local lang_cache_file="/tmp/weblogin_langcache_${lang_direction}_${mylanglist}_${inject_title}"
 
-	[ -n "$FORM_RULES" -o -n "$MOBILE_MODE" ] && SHOW_ACCEPT_RULES="false"
-	[ "$FORM_SHOW_ACCEPT_RULES"   = "true"  ] && SHOW_ACCEPT_RULES="true"
-	[ "$FORM_SHOW_PASSWORD_WRONG" = "true"  ] && SHOW_PASSWORD_WRONG="true"
+	[ -n "$FORM_RULES" -o -n "$mobile_mode" ] && show_accept_rules="false"
+	[ "$FORM_SHOW_ACCEPT_RULES"   = "true"  ] && show_accept_rules="true"
+	[ "$FORM_SHOW_PASSWORD_WRONG" = "true"  ] && show_password_wrong="true"
 
-	LINK="${LINK_BASE}${SCRIPT_NAME:-/$( _weblogin splashscript )}?REDIRECTED=1"
-	[ "$SHOW_PASSWORD_WRONG" = "true" ] && LINK="${LINK}${AMP}FORM_SHOW_PASSWORD_WRONG=true"
-	[ "$SHOW_ACCEPT_RULES"   = "true" ] && LINK="${LINK}${AMP}FORM_SHOW_ACCEPT_RULES=true"
-	LINK="${LINK}${AMP}FORM_LANG"
+	link="${link_base}${SCRIPT_NAME:-/$( _weblogin splashscript )}?REDIRECTED=1"
+	[ "$show_password_wrong" = "true" ] && link="${link}${amp}FORM_SHOW_PASSWORD_WRONG=true"
+	[ "$show_accept_rules"   = "true" ] && link="${link}${amp}FORM_SHOW_ACCEPT_RULES=true"
+	link="${link}${amp}FORM_LANG"
 
-	read -r BGCOLOR 2>/dev/null </www/images/bgcolor.txt		# fixme! defaulting to #F2F2F2 ?
+	read -r bgcolor 2>/dev/null </www/images/bgcolor.txt		# fixme! defaulting to #F2F2F2 ?
 
 	if [ -e "/www/images/logo2.gif" ]; then
 		# fixme! use: _weblogin metadata slogan
-		SLOGAN="<IMG SRC='${LINK_BASE}/images/logo2.gif' TITLE='Hotel-Slogan' ALT='Hotel-Slogan'>"
+		slogan="<IMG SRC='${link_base}/images/logo2.gif' TITLE='Hotel-Slogan' ALT='Hotel-Slogan'>"
 
 		local url="$( _weblogin metadata_locationname "$LANG" 'advert_url' )"
 		[ -n "$url" ] && {
 			local title="$( _weblogin metadata_locationname "$LANG" 'advert_title' )"
-			SLOGAN="<a href='$url' title='$title'>$SLOGAN</a>"
+			slogan="<a href='$url' title='$title'>$slogan</a>"
 		}
 
-		SLOGAN="$SLOGAN<BR><BR>"
+		slogan="$slogan<BR><BR>"
 	else
-		SLOGAN=
+		slogan=
 	fi
 
 	cat <<EOF
 <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN"
 	"http://www.w3.org/TR/html4/loose.dtd">
-<HTML lang="$LANG" dir="$LANG_DIRECTION"><HEAD>
-<TITLE>Weblogin $SEP Captive portal $SEP Splash screen $SEP $LOCATION_NAME $SEP ${INJECT_TITLE}</TITLE>
+<HTML lang="$LANG" dir="$lang_direction"><HEAD>
+<TITLE>Weblogin $sep Captive portal $sep Splash screen $sep $location_name $sep ${inject_title}</TITLE>
 <META HTTP-EQUIV="cache-control" CONTENT="no-cache">
 <META HTTP-EQUIV="pragma" CONTENT="no-cache">
 <META HTTP-EQUIV="expires" CONTENT="0">
-<META HTTP-EQUIV="content-type" CONTENT="text/html; charset=${CODEPAGE}">
-<LINK REL="shortcut icon" TYPE="image/x-icon" HREF="${LINK_BASE}/favicon.ico">
+<META HTTP-EQUIV="content-type" CONTENT="text/html; charset=${codepage}">
+<LINK REL="shortcut icon" TYPE="image/x-icon" HREF="${link_base}/favicon.ico">
 </HEAD>
-<BODY BGCOLOR="${BGCOLOR:=#ffffff}" TEXT="#000000"${font_color:+ LINK='$font_color' VLINK='$font_color' ALINK='$font_color'}><CENTER>
+<BODY BGCOLOR="${bgcolor:=#ffffff}" TEXT="#000000"${font_color:+ LINK='$font_color' VLINK='$font_color' ALINK='$font_color'}><CENTER>
 EOF
 
-	cat "$LANG_CACHE_FILE" 2>/dev/null || {
-		for MYLANG in $MYLANGLIST; do {
-			printf '%s' "<A TABINDEX='$TABINDEX' HREF='$LINK=$MYLANG' HREFLANG='$MYLANG' CHARSET='$CODEPAGE' TITLE='"
-			_i18n get "$MYLANG" in_my_lang							# idea: build it with tables 8-)
-			printf '%s' "'><IMG SRC='${LINK_BASE}/images/flag_${MYLANG}.gif' BORDER='0' ALT='${MYLANG}' TITLE='"	# each flag is a 16x12/GIF
-			_i18n get "$MYLANG" in_my_lang
+	cat "$lang_cache_file" 2>/dev/null || {
+		for mylang in $mylanglist; do {
+			printf '%s' "<A TABINDEX='$tabindex' HREF='$link=$mylang' HREFLANG='$mylang' CHARSET='$codepage' TITLE='"
+			_i18n get "$mylang" in_my_lang							# idea: build it with tables 8-)
+			printf '%s' "'><IMG SRC='${link_base}/images/flag_${mylang}.gif' BORDER='0' ALT='${mylang}' TITLE='"	# each flag is a 16x12/GIF
+			_i18n get "$mylang" in_my_lang
 			printf '%s' "'>&nbsp;${font_start}"
-			_i18n get "$MYLANG" langname
+			_i18n get "$mylang" langname
 			printf '%s' "${font_end}</A>&nbsp;&nbsp;"
-			TABINDEX=$(( TABINDEX + 1 ))
-		} done >"$LANG_CACHE_FILE"
-		cat "$LANG_CACHE_FILE"
+			tabindex=$(( tabindex + 1 ))
+		} done >"$lang_cache_file"
+		cat "$lang_cache_file"
 	}				# FIXME! each image has to have an 'filename.gif_dimensions' with 'X Y' pixels, to better follow standards
 					# image: fits best with 220px, transparency, GIF
 					# FIXME! lynx cannot display the "next" symbol, use image+alt instead!
@@ -208,29 +209,29 @@ EOF
 					# FIXME! font zusaetzlich mit CSS festlegen <span style="font-family:'Times New Roman',Times,serif">
 					# FIXME! testsuite: dillo1/2, w3m, lynx, links2, IE4+, pirelli-phone + all mainstream browsers
 	cat <<EOF
-<A TABINDEX='10' HREF='$LINK=$NEXT_LANG_SUBSET_START' HREFLANG='$NEXT_LANG_SUBSET_START' CHARSET='$CODEPAGE' TITLE='$( _i18n get "$LANG" other_languages )'><big><b>${font_start}&raquo;${font_end}</b></big></a>
-<BR><BR>${SLOGAN}<IMG SRC="${LINK_BASE}/images/logo.gif" TITLE="$LOGO_DESCRIPTION" ALT="$LOGO_DESCRIPTION"><FORM METHOD="post" ACTION="${LINK}">
+<A TABINDEX='10' HREF='$link=$next_lang_subset_start' HREFLANG='$next_lang_subset_start' CHARSET='$codepage' TITLE='$( _i18n get "$LANG" other_languages )'><big><b>${font_start}&raquo;${font_end}</b></big></a>
+<BR><BR>${slogan}<IMG SRC="${link_base}/images/logo.gif" TITLE="$logo_description" ALT="$logo_description"><FORM METHOD="post" ACTION="${link}">
 <TABLE CELLSPACING="0" CELLPADDING="0" BORDER="0" width='85%' summary='forgiveme'>
 <TR><TD ALIGN='CENTER'><BR><B><BIG>${font_start}$( _i18n get "$LANG" internetaccess )${font_end}</BIG></B></TD></TR>
 EOF
 	[ "$FORM_SHOW_RULES"	 = "true"	 ] && _weblogin htmlout_rules			$LANG
-	[ "$SHOW_PASSWORD_WRONG" = "true"	 ] && _weblogin htmlout_message_wrong_logindata	$LANG
-	[ "$SHOW_ACCEPT_RULES"	 = "true"	 ] && _weblogin htmlout_rules_hint		$LANG
-	[ "$SHOW_RULES"		 = "inet_broken" ] && _weblogin htmlout_inet_broken		$LANG
+	[ "$show_password_wrong" = "true"	 ] && _weblogin htmlout_message_wrong_logindata	$LANG
+	[ "$show_accept_rules"	 = "true"	 ] && _weblogin htmlout_rules_hint		$LANG
+	[ "$show_rules"		 = "inet_broken" ] && _weblogin htmlout_inet_broken		$LANG
 
 
-	[ -n "$FORM_MOBILE_NUMBER" ] && {
+	[ -n "$form_mobile_number" ] && {
 
 		local mac="$( _net ip2mac "$REMOTE_ADDR" )"	# FIXME! empty mac -> deny
 
 		[ -e /tmp/login_was_sent_to_mobilenumber_${mac:-unset} ] || {
 
-			FORM_MOBILE_NUMBER="$( echo "$FORM_MOBILE_NUMBER" | sed 's/[^0-9]//g' )"	# fixme!
-			if _sanitizer run "$FORM_MOBILE_NUMBER" mobilenumber check; then
+			form_mobile_number="$( echo "$form_mobile_number" | sed 's/[^0-9]//g' )"	# fixme!
+			if _sanitizer run "$form_mobile_number" mobilenumber check; then
 
 				_weblogin htmlout_message_password_was_send $LANG
 
-				MOBILE_MODE=							# to enforce normal username/password login page
+				mobile_mode=							# to enforce normal username/password login page
 				touch /tmp/login_was_sent_to_mobilenumber_${mac:-unset}		# fixme! delete on successful login
 
 				local profile=1
@@ -241,11 +242,11 @@ EOF
 				case "$( uci -q get system.@weblogin[0].auth_credentials )" in
 					simple)
 						# fixme! if we don't have a local db, outsource to master
-						_db user login add "$profile" "sms-$FORM_MOBILE_NUMBER" "none" "" "$devices" "" "$fuzzy"
+						_db user login add "$profile" "sms-$form_mobile_number" "none" "" "$devices" "" "$fuzzy"
 					;;
 					*)
 						# fixme! if we don't have a local db, outsource to master
-						_db user login add "$profile" "sms-$FORM_MOBILE_NUMBER" "" "" "$devices" "" "$fuzzy"
+						_db user login add "$profile" "sms-$form_mobile_number" "" "" "$devices" "" "$fuzzy"
 					;;
 				esac
 
@@ -257,25 +258,25 @@ EOF
 						case "$CONFIG_PROFILE" in
 							shankar*)
 								_log it $funcname daemon sms \
-									"login from $FORM_MOBILE_NUMBER" \
+									"login from $form_mobile_number" \
 									"Wi-Cloud Credentials: $PASSWORD - Have a nice day!" \
-									"$FORM_MOBILE_NUMBER" \
+									"$form_mobile_number" \
 									"force"
 							;;
 							*)
 								_log it $funcname daemon sms \
-									"login from $FORM_MOBILE_NUMBER" \
+									"login from $form_mobile_number" \
 									"$( _i18n get "$LANG" your_credentials ): $PASSWORD - $( _i18n get "$LANG" wishing_a_nice_stay )" \
-									"$FORM_MOBILE_NUMBER" \
+									"$form_mobile_number" \
 									"force"
 							;;
 						esac
 					;;
 					*)
 						_log it $funcname daemon sms \
-							"login from $FORM_MOBILE_NUMBER" \
+							"login from $form_mobile_number" \
 							"$( _i18n get "$LANG" your_username_and_password ): $USERNAME/$PASSWORD - $( _i18n get "$LANG" wishing_a_nice_stay )" \
-							"$FORM_MOBILE_NUMBER" \
+							"$form_mobile_number" \
 							"force"
 					;;
 				esac
@@ -290,19 +291,19 @@ EOF
 <TR><TD ALIGN="CENTER"><BR><TABLE CELLSPACING="0" CELLPADDING="2" BORDER="0" summary='forgiveme'>
 EOF
 
-	case "$MOBILE_MODE" in
+	case "$mobile_mode" in
 		mobile_mode)
 			local mac="$( _net ip2mac $REMOTE_ADDR )"
-			[ -e /tmp/login_was_sent_to_mobilenumber_${mac:-unset} ] && MOBILE_MODE=
+			[ -e /tmp/login_was_sent_to_mobilenumber_${mac:-unset} ] && mobile_mode=
 		;;
 	esac
 
-	case "$MOBILE_MODE" in
+	case "$mobile_mode" in
 		mobile_mode)
 			cat <<EOF
 <TR><TD ALIGN="RIGHT"><label for='mobile_number'>$( _i18n get "$LANG" mobile_number ):&nbsp;</label><INPUT TABINDEX="1" ID="mobile_number" TYPE="text" SIZE="20" MAXLENGTH="30" NAME="FORM_MOBILE_NUMBER" VALUE="$( _i18n get "$LANG" mobile_number_howto )"></TD></TR>
 <TR><TD ALIGN="CENTER"><BR>$submit_button_html</TD></TR>
-<TR><TD ALIGN="CENTER"><a HREF="${LINK}=${LANG}${AMP}FORM_SHOW_RULES=true" TITLE="$( _i18n get "$LANG" tip_contract )">$( _i18n get "$LANG" accept_terms2 )</a></TD></TR>
+<TR><TD ALIGN="CENTER"><a HREF="${link}=${LANG}${amp}FORM_SHOW_RULES=true" TITLE="$( _i18n get "$LANG" tip_contract )">$( _i18n get "$LANG" accept_terms2 )</a></TD></TR>
 EOF
 		;;
 		*)
@@ -359,7 +360,7 @@ EOF
 				esac
 
 				cat <<EOF
-<TR><TD ALIGN="CENTER"><BR><INPUT TYPE="checkbox" ID="accept_terms" TABINDEX="4" NAME="FORM_RULES" checked><label for='accept_terms'>&nbsp;${font_start}$( _i18n get "$LANG" accept_terms1 )${font_end} <A TABINDEX="5" HREF="${LINK}=${LANG}${AMP}FORM_SHOW_RULES=$( if [ "$FORM_SHOW_RULES" = "true" ]; then printf 'false'; else printf 'true'; fi )" TITLE="$( _i18n get "$LANG" tip_contract )">${font_start}$( _i18n get "$LANG" accept_terms2 )${font_end}</A>${hidden_adlink}</label></TD></TR>
+<TR><TD ALIGN="CENTER"><BR><INPUT TYPE="checkbox" ID="accept_terms" TABINDEX="4" NAME="FORM_RULES" checked><label for='accept_terms'>&nbsp;${font_start}$( _i18n get "$LANG" accept_terms1 )${font_end} <A TABINDEX="5" HREF="${link}=${LANG}${amp}FORM_SHOW_RULES=$( if [ "$FORM_SHOW_RULES" = "true" ]; then printf 'false'; else printf 'true'; fi )" TITLE="$( _i18n get "$LANG" tip_contract )">${font_start}$( _i18n get "$LANG" accept_terms2 )${font_end}</A>${hidden_adlink}</label></TD></TR>
 <TR><TD ALIGN="CENTER"><BR>$submit_button_html</TD></TR>
 EOF
 			fi
@@ -371,16 +372,16 @@ EOF
 		sed "s/INSERT_RANDOM_NUMBER_HERE/$( _math random_integer 1 99999 )/g" "/www/advertisement.js"
 		printf '%s' "</td></tr>"
 	elif [ -e '/www/images/logo3.gif' ]; then
-		SLOGAN="<img src='${LINK_BASE}/images/logo3.gif'>"
+		slogan="<img src='${link_base}/images/logo3.gif'>"
 
 		local url="$( _weblogin metadata_locationname "$LANG" 'advert_url' )"
 		[ -n "$url" ] && {
 			local title="$( _weblogin metadata_locationname "$LANG" 'advert_title' )"
-			SLOGAN="<a href='$url' title='$title'>$SLOGAN</a>"
+			slogan="<a href='$url' title='$title'>$slogan</a>"
 		}
 
 		printf '%s' "<tr><td align='middle'><br><br>&nbsp;"
-		printf '%s' "$SLOGAN"
+		printf '%s' "$slogan"
 		printf '%s' "</td></tr>"
 	fi
 
@@ -391,14 +392,14 @@ _weblogin_metadata_locationname()
 {
 	local LANG="$( _i18n lang $1 )"
 	local option="$2"
-	local META="/www/images/weblogin_rules_${LANG}_meta"
+	local meta="/www/images/weblogin_rules_${LANG}_meta"
 
-	[ -e "$META" ] || {
+	[ -e "$meta" ] || {
 		LANG="$( _i18n lang default )"
-		META="/www/images/weblogin_rules_${LANG}_meta"
+		meta="/www/images/weblogin_rules_${LANG}_meta"
 	}
 
-	[ -e "$META" ] && eval "$( sed 's/^/local /' $META )"
+	[ -e "$meta" ] && eval "$( sed 's/^/local /' $meta )"
 
 	case "$option" in
 		advert_url)
@@ -590,19 +591,19 @@ _weblogin_login_check()			# FIXME! send HOSTNAME?
 {					# FIXME! answer must be a challenge/response:	// prevent replay attacks!
 	local funcname='weblogin_login_check'
 	local USER="$1"			#        1. send hash of user/pass
-	local PASS="$2"			#        2. server answers with hash_of(1+my_secret_sshid) + auth=true/false
-	local MAC="$3"			#        3. we calc same hash and compare
-	local SIGNAL="$4"
+	local pass="$2"			#        2. server answers with hash_of(1+my_secret_sshid) + auth=true/false
+	local mac_client="$3"			#        3. we calc same hash and compare
+	local signal="$4"
 	local LANG="$( _i18n lang $5 )"
-	local KEYWORD="$6"		# can be 'plaintext'
+	local keyword="$6"		# can be 'plaintext'
 	local ip="$REMOTE_ADDR"
-	local free HASH ANSWER dbsize nexthop logprio fixed_password
+	local free hash answer dbsize nexthop logprio fixed_password
 
 	case "$( uci -q get system.@weblogin[0].auth_credentials )" in
 		'simple')
 		;;
 		*)
-			USER="${USER:-$MAC}"		# check for mac-enabled devices, which gets a splash-screen
+			USER="${USER:-$mac_client}"		# check for mac-enabled devices, which gets a splash-screen
 		;;
 	esac
 
@@ -612,13 +613,13 @@ _weblogin_login_check()			# FIXME! send HOSTNAME?
 	case "$USER" in
 		*' '*)
 			explode $USER
-			if   [ "$2" = "${PASS:-notset}" ]; then
+			if   [ "$2" = "${pass:-notset}" ]; then
 				USER="$1"
-				_log it $funcname daemon info "repaired1: USER='$USER' PASS='$PASS'"
-			elif [ -n "$2" -a -z "$PASS" ]; then
+				_log it $funcname daemon info "repaired1: USER='$USER' PASS='$pass'"
+			elif [ -n "$2" -a -z "$pass" ]; then
 				USER="$1"
-				PASS="$2"
-				_log it $funcname daemon info "repaired2: USER='$USER' PASS='$PASS'"
+				pass="$2"
+				_log it $funcname daemon info "repaired2: USER='$USER' PASS='$pass'"
 			fi
 		;;
 	esac
@@ -652,16 +653,16 @@ _weblogin_login_check()			# FIXME! send HOSTNAME?
 		USER="$( strip_leading_and_trailing_tabs_and_spaces "$USER" )"
 	}
 
-	has_leading_or_trailing_tabs_or_spaces "$PASS" && {
-		_log it $funcname daemon info "string tabs/spaces: password '$PASS'"
-		PASS="$( strip_leading_and_trailing_tabs_and_spaces "$PASS" )"
+	has_leading_or_trailing_tabs_or_spaces "$pass" && {
+		_log it $funcname daemon info "string tabs/spaces: password '$pass'"
+		pass="$( strip_leading_and_trailing_tabs_and_spaces "$pass" )"
 	}
 
-	[ -n "$KEYWORD" ] && {
-		KEYWORD="${USER}+${PASS}"
+	[ -n "$keyword" ] && {
+		keyword="${USER}+${pass}"
 	}
 
-	HASH="$( _db hash "${USER}${PASS}" )"
+	hash="$( _db hash "${USER}${pass}" )"
 
 	mac_is_from_lan()
 	{
@@ -684,12 +685,12 @@ _weblogin_login_check()			# FIXME! send HOSTNAME?
 		esac
 	}
 
-	if   bool_true 'system.@weblogin[0].freelan' && mac_is_from_lan "$MAC"; then
+	if   bool_true 'system.@weblogin[0].freelan' && mac_is_from_lan "$mac_client"; then
 		_log it $funcname daemon info '[OK] is from LAN'
 		free=1
 	elif fixed_password="$( uci -q get system.@weblogin[0].fixed_password )"; then
-		case "${USER}${PASS}" in
-			"${MAC}${HOSTNAME}"|"$MAC")
+		case "${USER}${pass}" in
+			"${mac_client}${HOSTNAME}"|"$mac_client")
 				_log it $funcname daemon info "[ERR] fixed_password invalid/mac/hostname"
 			;;
 			"$fixed_password")
@@ -697,15 +698,15 @@ _weblogin_login_check()			# FIXME! send HOSTNAME?
 				free=1
 			;;
 			*)
-				if [ "$MAC" = "$USER" -a "$PASS" = "$fixed_password" ]; then
+				if [ "$mac_client" = "$USER" -a "$pass" = "$fixed_password" ]; then
 					_log it $funcname daemon info '[OK] fixed_password_only matches'
 					free=1
 				else
-					_log it $funcname daemon alert "[ERR] fixed_password differs: $USER/$PASS"
+					_log it $funcname daemon alert "[ERR] fixed_password differs: $USER/$pass"
 				fi
 			;;
 		esac
-	elif grep -sq "$HASH" "/tmp/USERDB_COPY"; then
+	elif grep -sq "$hash" "/tmp/USERDB_COPY"; then
 		free=1
 
 		[ -e '/tmp/FREE.wrong_logindata' ] && {
@@ -716,6 +717,7 @@ _weblogin_login_check()			# FIXME! send HOSTNAME?
 			spbansin*)
 				is_valid_booking_number()	# 1234-2011 |  12345-2011
 				{
+					local year_now
 					local number="$1"
 					local code year
 
@@ -774,33 +776,33 @@ _weblogin_login_check()			# FIXME! send HOSTNAME?
 					return 0
 				}
 
-				if is_valid "$USER" "$PASS" ; then
-					echo >>$SCHEDULER_IMPORTANT "_weblogin authserver_message is_valid:${USER}_${PASS}"
-					_log it $funcname daemon info "is_valid: user: '$USER' pass: '$PASS'"
+				if is_valid "$USER" "$pass" ; then
+					echo >>$SCHEDULER_IMPORTANT "_weblogin authserver_message is_valid:${USER}_${pass}"
+					_log it $funcname daemon info "is_valid: user: '$USER' pass: '$pass'"
 					free=1
 				else
-					if   [ -z "${USER}${PASS}" ]; then
+					if   [ -z "${USER}${pass}" ]; then
 						logprio='info'
 					elif _net ismacaddress "$USER"; then
 						logprio='info'
 					else
 						logprio='alert'
-						echo >>$SCHEDULER_IMPORTANT "_weblogin authserver_message NOT_valid:${USER}_${PASS}"
+						echo >>$SCHEDULER_IMPORTANT "_weblogin authserver_message NOT_valid:${USER}_${pass}"
 					fi
 
-					_log it $funcname daemon $logprio "not valid: user: '$USER' pass: '$PASS'"
+					_log it $funcname daemon $logprio "not valid: user: '$USER' pass: '$pass'"
 				fi
 			;;
 		esac
 	fi
 
 	if   _weblogin device_or_customer_needs_admin_interaction "$REMOTE_ADDR"; then
-		[ -n "${USER}${PASS}${MAC}" ] && {
+		[ -n "${USER}${pass}${mac_client}" ] && {
 			if [ -e '/tmp/catch_sms' ]; then
-				_log it catch daemon info "USER: $USER PASS: $PASS MAC: $MAC IP: $ip"
+				_log it catch daemon info "USER: $USER PASS: $pass MAC: $mac_client IP: $ip"
 			else
 				nexthop="$( ip route list exact '0.0.0.0/0' | head -n1 | cut -d' ' -f3 )"
-				_log it catch daemon sms "USER: $USER PASS: $PASS MAC: $MAC IP: $ip nexthop: $nexthop"
+				_log it catch daemon sms "USER: $USER PASS: $pass MAC: $mac_client IP: $ip nexthop: $nexthop"
 				touch '/tmp/catch_sms'
 			fi
 		}
@@ -809,44 +811,44 @@ _weblogin_login_check()			# FIXME! send HOSTNAME?
 	elif [ -e '/tmp/FREE' ]; then
 		_log it $funcname daemon info "[OK] auth: existing /tmp/FREE"
 		free=1
-	elif nf_user 'is_known' "${MAC:-mac_is_empty}"; then
-		_log it $funcname daemon info "[OK] auth: is_known: $MAC"
+	elif nf_user 'is_known' "${mac_client:-mac_is_empty}"; then
+		_log it $funcname daemon info "[OK] auth: is_known: $mac_client"
 		free=1
 	else
-		_log it $funcname daemon info "query local db for '$HASH'"
+		_log it $funcname daemon info "query local db for '$hash'"
 
-		[ -n "$( _db user login query hash2id "$HASH" )" ] && {
-			_log it $funcname daemon info "[OK] auth: local db knows hash '$HASH'"
+		[ -n "$( _db user login query hash2id "$hash" )" ] && {
+			_log it $funcname daemon info "[OK] auth: local db knows hash '$hash'"
 			free=1
 		}
 	fi
 
 	if [ "$free" = "1" ]; then
 		# authserver must know, if somebody NEW has logged in
-		case "$SIGNAL" in
+		case "$signal" in
 			*'_dhcp-old'*)
 			;;
 			*)
-				echo >>$SCHEDULER "_weblogin authserver_ask '$HASH' '$MAC' '$SIGNAL' '$KEYWORD' '$LANG'"
+				echo >>$SCHEDULER "_weblogin authserver_ask '$hash' '$mac_client' '$signal' '$keyword' '$LANG'"
 			;;
 		esac
 	else
-		_weblogin authserver_ask "$HASH" "$MAC" "$SIGNAL" "$KEYWORD" "$LANG" && {
-			ANSWER=1
+		_weblogin authserver_ask "$hash" "$mac_client" "$signal" "$keyword" "$LANG" && {
+			answer=1
 		}
 	fi
 
-	[ "$ANSWER" = '1' -o "$free" = '1' ] && {
+	[ "$answer" = '1' -o "$free" = '1' ] && {
 		_weblogin device_or_customer_needs_admin_interaction "$REMOTE_ADDR" || {
-			[ -n "$MAC" ] && {
-				nf_user 'set_hash' "$MAC" "$HASH"
+			[ -n "$mac_client" ] && {
+				nf_user 'set_hash' "$mac_client" "$hash"
 			}
 
 			return 0
 		}
 	}
 
-	case "$SIGNAL" in
+	case "$signal" in
 		*'dhcp'*)
 		;;
 		*'startup'*)
@@ -867,7 +869,7 @@ _weblogin_login_check()			# FIXME! send HOSTNAME?
 						fi
 					fi
 
-					_log it $funcname daemon alert "wrong credentials: ip: $ip mac: $MAC user: '$USER' pass: '$PASS' hash: '$HASH' DB: $dbsize"
+					_log it $funcname daemon alert "wrong credentials: ip: $ip mac: $mac_client user: '$USER' pass: '$pass' hash: '$hash' DB: $dbsize"
 				;;
 			esac
 		;;
@@ -1039,60 +1041,60 @@ EOF
 
 _weblogin_mail_signature()
 {
-	local MAINTENANCE_COMPANY
-	local MAINTENANCE_PHONE
-	local MAINTENANCE_HINT1="$( _i18n get "$LANG" maintenance_hint1 )"	# e.g. we answer your questions
-	local MAINTENANCE_HINT2="$( _i18n get "$LANG" maintenance_hint2 )"	# e.g. please call
+	local maintenance_company
+	local maintenance_phone
+	local maintenance_hint1="$( _i18n get "$LANG" maintenance_hint1 )"	# e.g. we answer your questions
+	local maintenance_hint2="$( _i18n get "$LANG" maintenance_hint2 )"	# e.g. please call
 	local emailat='@'
 	local emaildot='.'
 
 	case "$CONFIG_PROFILE" in			# FIXME! move to 'mydesign.opk'
 		cvjm*)
-			MAINTENANCE_COMPANY='Schnelle PC Hilfe'
-			MAINTENANCE_PHONE='+49 (0341) 23 49 085'
-			MAINTENANCE_HINT2="$MAINTENANCE_HINT2 $MAINTENANCE_PHONE"
+			maintenance_company='Schnelle PC Hilfe'
+			maintenance_phone='+49 (0341) 23 49 085'
+			maintenance_hint2="$maintenance_hint2 $maintenance_phone"
 		;;
 		malchow*)
-			MAINTENANCE_COMPANY="Malchow IT - Computertechnik & Service"
-			MAINTENANCE_PHONE="+49 (39932) 54 72 02"
+			maintenance_company="Malchow IT - Computertechnik & Service"
+			maintenance_phone="+49 (39932) 54 72 02"
 #			MAINTENANCE_HINT1=
-			MAINTENANCE_HINT2="$MAINTENANCE_HINT2 $MAINTENANCE_PHONE"
+			maintenance_hint2="$maintenance_hint2 $maintenance_phone"
 		;;
 		aschbach*|hotello*)
-			MAINTENANCE_COMPANY="CaNS - Computer and Network Solutions"
-			MAINTENANCE_PHONE="+49 (8167) 88 41"
+			maintenance_company="CaNS - Computer and Network Solutions"
+			maintenance_phone="+49 (8167) 88 41"
 #			MAINTENANCE_HINT1=
-			MAINTENANCE_HINT2="$MAINTENANCE_HINT2 $MAINTENANCE_PHONE"
+			maintenance_hint2="$maintenance_hint2 $maintenance_phone"
 		;;
 		olympia*)
-			MAINTENANCE_COMPANY="Schlund Networks - Computer und Netzwerk im Raum Muenchen"
-			MAINTENANCE_PHONE="+49 (177) 590 66 89"
+			maintenance_company="Schlund Networks - Computer und Netzwerk im Raum Muenchen"
+			maintenance_phone="+49 (177) 590 66 89"
 #			MAINTENANCE_HINT1=
-			MAINTENANCE_HINT2="$MAINTENANCE_HINT2 $MAINTENANCE_PHONE"
+			maintenance_hint2="$maintenance_hint2 $maintenance_phone"
 		;;
 		paltstadt*|palais*)
-			MAINTENANCE_COMPANY="Elektro Steinmetz"
-			MAINTENANCE_PHONE="+49 (03643) 42 18 09"
-			MAINTENANCE_HINT2="$MAINTENANCE_HINT2 $MAINTENANCE_PHONE"
+			maintenance_company="Elektro Steinmetz"
+			maintenance_phone="+49 (03643) 42 18 09"
+			maintenance_hint2="$maintenance_hint2 $maintenance_phone"
 		;;
 		shankar*|preskil*)
-			MAINTENANCE_COMPANY="Unitech Ltd."
-			MAINTENANCE_PHONE="shankar${emailat}unitechplanet${emaildot}com"
-			MAINTENANCE_HINT2="via email under $MAINTENANCE_PHONE"			# fixme!
+			maintenance_company="Unitech Ltd."
+			maintenance_phone="shankar${emailat}unitechplanet${emaildot}com"
+			maintenance_hint2="via email under $maintenance_phone"			# fixme!
 		;;
 		*)
-			MAINTENANCE_COMPANY="bittorf wireless ))"
-			MAINTENANCE_PHONE="+49 (3643) 49 65 235"	
-			MAINTENANCE_HINT2="$MAINTENANCE_HINT2 $MAINTENANCE_PHONE"
+			maintenance_company="bittorf wireless ))"
+			maintenance_phone="+49 (3643) 49 65 235"	
+			maintenance_hint2="$maintenance_hint2 $maintenance_phone"
 		;;
 	esac
 
 	cat <<EOF
 $( _i18n get "$LANG" letter_finale1 )
-$( _i18n get "$LANG" letter_finale2 ) "$MAINTENANCE_COMPANY"
+$( _i18n get "$LANG" letter_finale2 ) "$maintenance_company"
 
 -- 
-$MAINTENANCE_HINT1
-$MAINTENANCE_HINT2
+$maintenance_hint1
+$maintenance_hint2
 EOF
 }
